@@ -1,3 +1,4 @@
+import { AppShell } from "@/components/AppShell";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -254,10 +255,10 @@ function FriendsPage() {
   );
 
   return (
-    <div className="mx-auto flex h-full min-h-screen w-full max-w-lg flex-col bg-background pb-20">
-      {/* ヘッダー */}
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
-        <h1 className="text-xl font-bold">友だち</h1>
+    <AppShell title="友だち">
+      {/* 友だち専用操作 */}
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
+        <span className="text-sm font-semibold">友だち {friends.length}</span>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="icon" onClick={shareMyId} title="自分のIDを共有">
             <Share2 className="size-5" />
@@ -319,7 +320,7 @@ function FriendsPage() {
             </DialogContent>
           </Dialog>
         </div>
-      </header>
+      </div>
 
       {/* タブ切り替え */}
       <Tabs defaultValue="list" className="flex-1">
@@ -344,9 +345,9 @@ function FriendsPage() {
           {/* Keepメモへの固定ピン留めカード */}
           <Link
             to="/keep"
-            className="flex items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3.5 transition-colors hover:bg-primary/10"
+            className="flex items-center gap-3 border-b border-border p-3.5 transition-colors hover:bg-primary/10"
           >
-            <div className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
               <FileText className="size-5" />
             </div>
             <div className="min-w-0 flex-1">
@@ -363,7 +364,7 @@ function FriendsPage() {
           </Link>
 
           {/* 検索バー */}
-          {friends.length > 3 && (
+          {(
             <div className="relative">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -391,7 +392,7 @@ function FriendsPage() {
                     params={{ friendId: f.id }}
                     className="flex min-w-0 flex-1 items-center gap-3"
                   >
-                    <Avatar className="size-11">
+                    <Avatar className="size-12">
                       <AvatarImage src={f.avatar_url ?? undefined} alt={f.display_name} />
                       <AvatarFallback className="bg-brand-gradient text-xs text-primary-foreground">
                         {initials(f.display_name)}
@@ -526,6 +527,6 @@ function FriendsPage() {
           </div>
         </TabsContent>
       </Tabs>
-    </div>
+    </AppShell>
   );
 }

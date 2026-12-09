@@ -17,10 +17,11 @@ export function setRineTheme(theme: RineTheme): void {
 }
 
 export function useRineTheme(): [RineTheme, (theme: RineTheme) => void] {
-  const [theme, setThemeState] = useState<RineTheme>(getRineTheme);
+  const [theme, setThemeState] = useState<RineTheme>("classic");
 
   useEffect(() => {
     const handleStorage = () => setThemeState(getRineTheme());
+    handleStorage();
     window.addEventListener("storage", handleStorage);
     window.addEventListener("rine_theme_changed", handleStorage);
     return () => {

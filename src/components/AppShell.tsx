@@ -16,6 +16,8 @@ import {
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { useRineTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -37,6 +39,7 @@ export function AppShell({
 }) {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
+  const [theme] = useRineTheme();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -47,6 +50,7 @@ export function AppShell({
 
   // 管理者からの「全員強制再読み込みシグナル」を受信
   useEffect(() => {
+    if (!session) return;
     const channel = supabase
       .channel("system-control")
       .on("broadcast", { event: "force_reload" }, () => {
@@ -60,7 +64,7 @@ export function AppShell({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [session?.user.id]);
 
   // PCショートカットキー: Alt+1..5 でタブ移動、Ctrl+K / Cmd+K でクイック検索
   useEffect(() => {
@@ -112,9 +116,9 @@ export function AppShell({
   );
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-background">
+    <div data-theme={theme} className="rine-shell mx-auto flex min-h-dvh w-full max-w-lg flex-col bg-background">
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-border bg-background/90 px-5 py-3 backdrop-blur">
-        <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-bold">{title}</h1>
         <div className="flex items-center gap-1.5">
           {/* Keepボタン */}
           <Link
@@ -129,14 +133,14 @@ export function AppShell({
           {/* YouTubeボタン（Keepの横に追加） */}
           <Link
             to="/youtube"
-            className="flex items-center gap-1 rounded-full bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-500 hover:bg-red-500/20 transition-colors"
+            className="flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive hover:bg-destructive/20 transition-colors"
             title="YouTubeビューワーを開く"
           >
-            <Play className="size-3.5 fill-red-500 text-red-500" />
+            <Play className="size-3.5 fill-destructive text-destructive" />
             <span>YouTube</span>
           </Link>
 
-          <button
+          <Button
             type="button"
             onClick={() => setPaletteOpen(true)}
             className="hidden sm:flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-1 text-[11px] text-muted-foreground hover:bg-muted"
@@ -144,7 +148,7 @@ export function AppShell({
           >
             <Search className="size-3" />
             <span>Cmd+K</span>
-          </button>
+          </Button>
           {action}
         </div>
       </header>
@@ -163,14 +167,14 @@ export function AppShell({
       </main>
 
 {pathname !== "/youtube" && (
-  <div className="fixed bottom-[57px] left-1/2 z-20 w-full max-w-lg -translate-x-1/2 flex justify-center border-t border-border/40 bg-background/95 backdrop-blur py-1">
+  <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom))] left-1/2 z-20 w-full max-w-lg -translate-x-1/2 flex justify-center border-t border-border/40 bg-background/95 backdrop-blur py-1">
     <AdBanner id="a4204fd7c61d30fa3797c15aeff9ba54" />
   </div>
 )}
 
 
-      <nav className="fixed bottom-0 left-1/2 z-20 w-full max-w-lg -translate-x-1/2 border-t border-border bg-background/95 backdrop-blur">
-        <ul className="flex">
+      <nav aria-label="メインナビゲーション" className="rine-bottom-nav fixed bottom-0 left-1/2 z-40 w-full max-w-lg -translate-x-1/2 border-t border-border bg-background/95 backdrop-blur">
+        <ul className="flex pb-[env(safe-area-inset-bottom)]">
           {TABS.map((tab) => {
             const active = pathname === tab.to;
             const Icon = tab.icon;
@@ -178,13 +182,14 @@ export function AppShell({
               <li key={tab.to} className="flex-1">
                 <Link
                   to={tab.to}
+                  aria-current={active ? "page" : undefined}
                   title={`${tab.label} (${tab.shortcut})`}
                   className={cn(
-                    "flex flex-col items-center py-2 transition-colors",
+                    "flex h-16 flex-col items-center justify-center gap-1 transition-colors",
                     active ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <Icon className="size-5" />
+                  <Icon className={cn("size-6", active && "fill-primary/15")} />
                   <span className="mt-0.5 text-[10px] font-medium">{tab.label}</span>
                 </Link>
               </li>
@@ -213,13 +218,13 @@ export function AppShell({
                 onChange={(e) => setPaletteQuery(e.target.value)}
                 className="w-full rounded-xl border border-border bg-muted/40 py-2 pl-9 pr-8 text-sm outline-none focus:border-primary"
               />
-              <button
+              <Button
                 type="button"
                 onClick={() => setPaletteOpen(false)}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-4" />
-              </button>
+              </Button>
             </div>
 
             <div className="space-y-1 max-h-60 overflow-y-auto">
@@ -231,7 +236,7 @@ export function AppShell({
                 filteredCommands.map((cmd) => {
                   const Icon = cmd.icon;
                   return (
-                    <button
+                    <Button
                       key={cmd.to}
                       type="button"
                       onClick={() => {
@@ -242,7 +247,7 @@ export function AppShell({
                     >
                       <Icon className="size-4 text-primary" />
                       <span>{cmd.label}</span>
-                    </button>
+                    </Button>
                   );
                 })
               )}

@@ -43,7 +43,7 @@ import { withTimeout } from "@/lib/compress";
 import { cn } from "@/lib/utils";
 import { useRineTheme } from "@/lib/theme";
 
-export const Route = createFileRoute("/chat/$friendId")({
+export const Route = createFileRoute("/friend/$friendId")({
   head: () => ({
     meta: [
       { title: "トークルーム｜RINE" },

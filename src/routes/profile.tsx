@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { initials } from "@/lib/rine";
 import { makeAvatarDataUrl, withTimeout } from "@/lib/compress";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import { uploadAvatar } from "@/lib/media-upload";
 import { maskProfanity } from "@/lib/profanity";
 import { checkProfileAvatarSafety } from "./moderation.functions";
 import { useRineTheme, type RineTheme } from "@/lib/theme";
@@ -47,7 +47,7 @@ function ProfilePage() {
   const pickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file) return;
+    if (!file || !user || busy) return;
     if (!file.type.startsWith("image/")) {
       toast.error("画像ファイルを選んでください");
       return;
@@ -64,7 +64,7 @@ function ProfilePage() {
       const dataUrl = await makeAvatarDataUrl(file);
 
       toast.loading("安全性を確認中…", { id: toastId });
-      const safety = await checkProfileAvatarSafety({ dataUrl });
+      const safety = await checkProfileAvatarSafety({ data: { imageBase64: dataUrl } });
       if (!safety.safe) {
         toast.error(safety.reason ?? "不適切な可能性があるため設定できません", { id: toastId });
         setBusy(false);
@@ -73,7 +73,7 @@ function ProfilePage() {
 
       toast.loading("アップロード中…", { id: toastId });
       const publicUrl = await withTimeout(
-        uploadToCloudinary(dataUrl, "avatar"),
+        uploadAvatar(new File([await (await fetch(dataUrl)).blob()], "avatar.webp", { type: dataUrl.startsWith("data:image/webp") ? "image/webp" : "image/jpeg" }), user.id),
         8000,
       ).catch(() => null);
 
@@ -308,7 +308,7 @@ function ProfilePage() {
 
         <div className="space-y-2 border-t border-border pt-4">
           <Button asChild variant="ghost" className="w-full justify-start text-muted-foreground">
-            <Link to="/guide">
+            <Link to="/qa">
               <CircleHelp className="mr-2 size-4" />
               使いかたガイド
             </Link>

@@ -1,6 +1,6 @@
 // アップロード前に画像を自動圧縮してストレージと通信量を節約する。
 
-const MAX_EDGE = 960;
+export const MAX_EDGE = 960;
 const QUALITY = 0.62;
 
 function loadImage(file: File) {
@@ -20,7 +20,7 @@ function loadImage(file: File) {
 }
 
 /**
- * 画像を最大1280pxのJPEGへ縮小する。
+ * 画像を最大960pxのWebPへ縮小する（非対応環境ではJPEG）。
  * 失敗した場合や、すでに十分小さい場合は元のファイルを返す。
  */
 export async function compressImage(file: File): Promise<File> {
@@ -37,11 +37,11 @@ export async function compressImage(file: File): Promise<File> {
     if (!ctx) return file;
     ctx.drawImage(img, 0, 0, w, h);
     const blob = await new Promise<Blob | null>((res) =>
-      canvas.toBlob((b) => res(b), "image/jpeg", QUALITY),
+      canvas.toBlob((b) => res(b), "image/webp", QUALITY),
     );
     if (!blob || blob.size >= file.size) return file;
-    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", {
-      type: "image/jpeg",
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + (blob.type === "image/webp" ? ".webp" : ".jpg"), {
+      type: blob.type,
       lastModified: Date.now(),
     });
   } catch {

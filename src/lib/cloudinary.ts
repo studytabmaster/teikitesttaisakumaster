@@ -21,6 +21,7 @@ export async function uploadToCloudinary(file: Blob | File): Promise<string | nu
       {
         method: "POST",
         body: formData,
+        signal: AbortSignal.timeout(8000),
       },
     );
 
