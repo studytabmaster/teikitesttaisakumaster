@@ -142,7 +142,7 @@ function TalksPage() {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
         void load();
-      }, 300);
+      }, 1000);
     };
 
     const channel = supabase
@@ -150,7 +150,13 @@ function TalksPage() {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages", filter: `receiver_id=eq.${user.id}` },
-        scheduleLoad,
+        (payload) => {
+          const message = payload.new as Message;
+          if (!rowsRef.current.some((r) => r.friend.id === message.sender_id)) { scheduleLoad(); return; }
+          setRows((prev) => prev.map((row) => row.friend.id === message.sender_id
+            ? { ...row, last: message, unread: row.unread + (message.read_at ? 0 : 1) }
+            : row).sort((a, b) => (b.last?.created_at ?? "").localeCompare(a.last?.created_at ?? "")));
+        },
       )
       .on(
         "postgres_changes",
@@ -252,7 +258,7 @@ function TalksPage() {
             title="Keepメモ（自分専用のメモ帳）"
           >
             <Link to="/keep">
-              <Bookmark className="mr-1 size-3.5 text-amber-500" />
+              <Bookmark className="mr-1 size-3.5 text-primary" />
               Keep
             </Link>
           </Button>
@@ -391,8 +397,8 @@ function TalksPage() {
                     />
                     <AvatarFallback
                       className={cn(
-                        "font-bold text-white",
-                        isLine ? "bg-[#06C755]" : "bg-brand-gradient",
+                        "font-bold text-primary-foreground",
+                        isLine ? "bg-primary" : "bg-brand-gradient",
                       )}
                     >
                       {initials(friend.display_name)}
@@ -454,15 +460,15 @@ function TalksPage() {
                       {unread > 0 ? (
                         <span
                           className={cn(
-                            "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-center text-[11px] font-bold leading-none text-white shadow-sm",
-                            isLine ? "bg-[#06C755]" : "bg-primary",
+                            "flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-center text-[11px] font-bold leading-none text-primary-foreground shadow-sm",
+                            isLine ? "bg-primary" : "bg-primary",
                           )}
                         >
                           {unread > 99 ? "99+" : unread}
                         </span>
                       ) : mineLast && last?.read_at ? (
                         <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground">
-                          <Check className="size-3 text-[#06C755]" />
+                          <Check className="size-3 text-primary" />
                           既読
                         </span>
                       ) : null}

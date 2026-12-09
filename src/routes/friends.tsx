@@ -73,66 +73,22 @@ function FriendsPage() {
   const load = async () => {
     if (!user) return;
 
-    const myProf = await fetchProfile(user.id);
+    const [myProf, friendships, received, sent] = await Promise.all([
+      fetchProfile(user.id),
+      supabase.from("friendships").select("friend_id").eq("user_id", user.id),
+      supabase.from("friend_requests").select("id,sender_id,receiver_id,status,created_at").eq("receiver_id", user.id).eq("status", "pending").order("created_at", { ascending: false }),
+      supabase.from("friend_requests").select("id,sender_id,receiver_id,status,created_at").eq("sender_id", user.id).eq("status", "pending").order("created_at", { ascending: false }),
+    ]);
     if (myProf) setProfile(myProf as Profile);
+    const friendIds = (friendships.data ?? []).map((row) => row.friend_id);
+    const inc = received.data ?? [];
+    const out = sent.data ?? [];
+    const people = await fetchProfiles([...friendIds, ...inc.map((r) => r.sender_id), ...out.map((r) => r.receiver_id)]);
+    const byId = new Map(people.map((p) => [p.id, p]));
+    setFriends(people.filter((p) => friendIds.includes(p.id)) as Profile[]);
+    setIncoming(inc.map((r) => ({ ...r, status: r.status as FriendRequest["status"], sender: byId.get(r.sender_id) })));
+    setOutgoing(out.map((r) => ({ ...r, status: r.status as FriendRequest["status"], receiver: byId.get(r.receiver_id) })));
 
-    // 友だち一覧の取得
-    const { data: fships } = await supabase
-      .from("friendships")
-      .select("friend_id")
-      .eq("user_id", user.id);
-
-    const fIds = (fships || []).map((x) => x.friend_id);
-    if (fIds.length > 0) {
-      const profMap = await fetchProfiles(fIds);
-      setFriends(Array.from(profMap.values()) as Profile[]);
-    } else {
-      setFriends([]);
-    }
-
-    // 届いた申請
-    const { data: inc } = await supabase
-      .from("friend_requests")
-      .select("id, sender_id, receiver_id, status, created_at")
-      .eq("receiver_id", user.id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: false });
-
-    if (inc && inc.length > 0) {
-      const senderIds = Array.from(new Set(inc.map((r) => r.sender_id)));
-      const senderMap = await fetchProfiles(senderIds);
-      setIncoming(
-        inc.map((r) => ({
-          ...r,
-          status: r.status as "pending" | "accepted" | "rejected",
-          sender: senderMap.find((p) => p.id === r.sender_id) as Profile | undefined,
-        }))
-      );
-    } else {
-      setIncoming([]);
-    }
-
-    // 送った申請
-    const { data: out } = await supabase
-      .from("friend_requests")
-      .select("id, sender_id, receiver_id, status, created_at")
-      .eq("sender_id", user.id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: false });
-
-    if (out && out.length > 0) {
-      const recIds = Array.from(new Set(out.map((r) => r.receiver_id)));
-      const recMap = await fetchProfiles(recIds);
-      setOutgoing(
-        out.map((r) => ({
-          ...r,
-          status: r.status as "pending" | "accepted" | "rejected",
-          receiver: recMap.find((p) => p.id === r.receiver_id) as Profile | undefined,
-        }))
-      );
-    } else {
-      setOutgoing([]);
-    }
   };
 
   useEffect(() => {

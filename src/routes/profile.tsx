@@ -149,9 +149,9 @@ function ProfilePage() {
   return (
     <AppShell title="プロフィール">
       <div className="bg-brand-gradient px-6 pb-10 pt-8 text-center text-primary-foreground">
-        <Avatar className="mx-auto size-24 border-4 border-white/30">
+        <Avatar className="mx-auto size-24 border-4 border-border/30">
           <AvatarImage src={avatarUrl || undefined} alt={displayName} />
-          <AvatarFallback className="bg-white/20 text-2xl text-primary-foreground">
+          <AvatarFallback className="bg-card/20 text-2xl text-primary-foreground">
             {initials(displayName || "R")}
           </AvatarFallback>
         </Avatar>
@@ -192,17 +192,17 @@ function ProfilePage() {
               className={cn(
                 "relative flex flex-col items-center justify-between rounded-xl border p-3 text-center transition-all",
                 theme === "line"
-                  ? "border-[#06C755] bg-[#06C755]/10 ring-2 ring-[#06C755]/30"
+                  ? "border-primary bg-primary/10 ring-2 ring-primary/30"
                   : "border-border bg-background hover:bg-muted/50",
               )}
             >
               {theme === "line" && (
-                <span className="absolute right-2 top-2 rounded-full bg-[#06C755] p-0.5 text-white">
+                <span className="absolute right-2 top-2 rounded-full bg-primary p-0.5 text-primary-foreground">
                   <Check className="size-3" />
                 </span>
               )}
-              <div className="my-1 flex h-10 w-full items-center justify-center rounded-lg bg-[#849ebf]/80 p-1.5 shadow-inner">
-                <span className="rounded-md bg-[#85e24a] px-2 py-0.5 text-[10px] font-bold text-black shadow-sm">
+              <div className="my-1 flex h-10 w-full items-center justify-center rounded-lg bg-chat p-1.5 shadow-inner">
+                <span className="rounded-md bubble-out px-2 py-0.5 text-[10px] font-bold text-foreground shadow-sm">
                   LINE風
                 </span>
               </div>

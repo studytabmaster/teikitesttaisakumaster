@@ -37,10 +37,12 @@ import { formatTime, initials, type Message, type Profile } from "@/lib/rine";
 import { maskProfanity } from "@/lib/profanity";
 import { enqueueMessage, getOutboxFor, onOutboxChange, type PendingMessage } from "@/lib/outbox";
 import { pairChannelName } from "@/lib/realtime";
-import { compressImage, makeAvatarDataUrl } from "@/lib/compress";
+import { makeAvatarDataUrl } from "@/lib/compress";
 import { checkProfileAvatarSafety } from "./moderation.functions";
+import { uploadMedia } from "@/lib/media-upload";
+import { useRineTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-import { uploadToCloudinary, isLateNightJST } from "@/lib/cloudinary";
+import { isLateNightJST } from "@/lib/cloudinary";
 
 export const Route = createFileRoute("/chat/$friendId")({
   head: () => ({
@@ -63,6 +65,7 @@ function ChatPage() {
   const { startCall } = useCall();
   const { isBlocked, block, unblock } = useBlocks();
   const blocked = isBlocked(friendId);
+  const [theme] = useRineTheme();
   const [friend, setFriend] = useState<Profile | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
@@ -102,7 +105,7 @@ function ChatPage() {
           )
           .order("created_at", { ascending: false })
           // 転送量とクラウド利用量を抑えるため、直近の分だけ読み込む
-          .limit(80),
+          .limit(30),
       ]);
       if (cancelled) return;
       setFriend((p as Profile) ?? null);
@@ -174,13 +177,17 @@ function ChatPage() {
     if (!user) return;
     const unread = messages.filter((m) => m.receiver_id === user.id && !m.read_at);
     if (unread.length === 0) return;
+    const readAt = new Date().toISOString();
+    const ids = unread.map((m) => m.id);
     void supabase
       .from("messages")
-      .update({ read_at: new Date().toISOString() })
+      .update({ read_at: readAt })
       .in(
         "id",
-        unread.map((m) => m.id),
-      );
+        ids,
+      ).then(({ error }) => {
+        if (!error) setMessages((prev) => prev.map((m) => ids.includes(m.id) && !m.read_at ? { ...m, read_at: readAt } : m));
+      });
   }, [messages, user]);
 
   // 過去分はボタンを押したときだけ読み込む（自動では取りに行かないのでコスト増なし）
@@ -188,7 +195,8 @@ function ChatPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const skipScrollRef = useRef(false);
   const loadOlder = async () => {
-    if (!user || messages.length === 0) return;
+    const oldest = messages[0];
+    if (!user || !oldest || loadingOlder) return;
     setLoadingOlder(true);
     const { data } = await supabase
       .from("messages")
@@ -196,11 +204,11 @@ function ChatPage() {
       .or(
         `and(sender_id.eq.${user.id},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${user.id})`,
       )
-      .lt("created_at", messages[0]!.created_at)
+      .lt("created_at", oldest.created_at)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(30);
     const older = ((data ?? []) as Message[]).slice().reverse();
-    if (older.length < 50) setHasOlder(false);
+    if (older.length < 30) setHasOlder(false);
     skipScrollRef.current = true;
     setMessages((prev) => [...older.filter((o) => !prev.some((p) => p.id === o.id)), ...prev]);
     setLoadingOlder(false);
@@ -284,7 +292,7 @@ function ChatPage() {
   const pickMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file || !user) return;
+    if (!file || !user || uploading) return;
     if (blocked) {
       toast.error("ブロック中の相手には送信できません");
       return;
@@ -316,44 +324,14 @@ function ChatPage() {
       }
     }
 
-    // 画像はアップロード前に自動圧縮してサイズを節約
-    const upload = isVideo ? file : await compressImage(file);
-    const limit = isVideo ? 10 : 5;
-    if (upload.size > limit * 1024 * 1024) {
+    let path: string;
+    try {
+      path = await uploadMedia(file, user.id);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "アップロードできませんでした");
       setUploading(false);
-      toast.error(`${isVideo ? "動画" : "画像"}は${limit}MBまでです`);
       return;
     }
-
-    // Cloudinaryに直接アップロード（Supabaseストレージの転送量を完全回避）
-
-    // Cloudinaryへ直接アップロードを試み、失敗時はSupabaseストレージへ安全にフォールバック
-    let path = "";
-    try {
-      const cUrl = await uploadToCloudinary(upload);
-      if (cUrl) path = cUrl;
-    } catch (e) {
-      console.warn("Cloudinary upload failed, falling back:", e);
-    }
-
-    if (!path) {
-      const ext = upload.name.split(".").pop() || (isVideo ? "mp4" : "jpg");
-      const storagePath = `${user.id}/${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("chat-images")
-        .upload(storagePath, upload, {
-          contentType: upload.type,
-          cacheControl: "31536000",
-        });
-
-      if (upErr) {
-        setUploading(false);
-        toast.error("アップロードできませんでした");
-        return;
-      }
-      path = storagePath;
-    }
-
 
     const parentId = replyTo?.id ?? null;
     setReplyTo(null);
@@ -420,7 +398,7 @@ function ChatPage() {
   if (loading) return null;
 
   return (
-    <div className="mx-auto flex h-screen w-full max-w-lg flex-col bg-chat">
+    <div data-theme={theme} className="rine-chat mx-auto flex h-dvh w-full max-w-lg flex-col bg-chat">
       <header className="flex items-center gap-2 border-b border-border bg-background/95 px-3 py-3 backdrop-blur">
         <Button asChild variant="ghost" size="icon" aria-label="戻る">
           <Link to="/">
@@ -501,22 +479,25 @@ function ChatPage() {
         </DropdownMenu>
       </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {messages.length === 0 && (
           <p className="py-10 text-center text-sm text-foreground/50">
             メッセージを送ってトークを始めましょう
           </p>
         )}
 
-        {hasOlder && messages.length >= 80 && (
+        {hasOlder && messages.length >= 30 && (
           <div className="flex justify-center">
             <Button variant="outline" size="sm" disabled={loadingOlder} onClick={loadOlder}>
               {loadingOlder ? "読み込み中…" : "過去のメッセージを見る"}
             </Button>
           </div>
         )}
-        {messages.map((m) => {
+        {messages.map((m, index) => {
           const mine = m.sender_id === user?.id;
+          const previous = messages[index - 1];
+          const dateLabel = new Date(m.created_at).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "long", day: "numeric", weekday: "short" });
+          const showDate = !previous || new Date(previous.created_at).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" }) !== new Date(m.created_at).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
           if (m.media_type === "missed_call") {
             const isVideoCall = m.content === "video";
             return (
@@ -531,8 +512,9 @@ function ChatPage() {
           }
           const parent = m.reply_to_id ? messages.find((x) => x.id === m.reply_to_id) : null;
           return (
+            <div key={m.id}>
+            {showDate && <div className="my-4 text-center"><span className="rounded-full bg-foreground/15 px-3 py-1 text-[11px] text-foreground">{dateLabel}</span></div>}
             <div
-              key={m.id}
               id={`msg-${m.id}`}
               className={cn(
                 "flex items-end gap-1 rounded-2xl transition-colors",
@@ -540,6 +522,7 @@ function ChatPage() {
                 highlightId === m.id && "bg-primary/10",
               )}
             >
+              {!mine && <Avatar className="mb-1 size-8 shrink-0"><AvatarImage src={friend?.avatar_url ?? undefined} /><AvatarFallback>{initials(friend?.display_name ?? "?")}</AvatarFallback></Avatar>}
               <div className="max-w-[72%]">
                 {parent && (
                   <button
@@ -608,6 +591,7 @@ function ChatPage() {
                 </button>
               )}
             </div>
+            </div>
           );
         })}
 
@@ -667,7 +651,7 @@ function ChatPage() {
           )}
           <form
             onSubmit={send}
-            className="flex items-center gap-2 border-t border-border bg-background px-3 py-3"
+            className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 py-3 pb-[max(12px,env(safe-area-inset-bottom))]"
           >
             <input
               ref={fileRef}

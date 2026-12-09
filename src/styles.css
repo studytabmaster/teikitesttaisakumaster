@@ -179,3 +179,26 @@
   color: var(--bubble-in-foreground);
 }
 
+
+/* LINE-inspired theme; classic styling remains selectable in profile. */
+[data-theme="line"] {
+  --primary: oklch(0.71 0.21 148);
+  --primary-foreground: oklch(1 0 0);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.2 0.008 250);
+  --chat-bg: oklch(0.72 0.057 255);
+  --bubble-out: oklch(0.87 0.19 133);
+  --bubble-in: oklch(1 0 0);
+  --bubble-out-foreground: oklch(0.2 0.008 250);
+  --bubble-in-foreground: oklch(0.2 0.008 250);
+  font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.rine-shell[data-theme="line"] > header { border-bottom-color: transparent; }
+.rine-chat[data-theme="line"] { background-color: var(--chat-bg); }
+.rine-chat[data-theme="line"] .bubble-out,
+.rine-chat[data-theme="line"] .bubble-in { box-shadow: none; }
+.rine-bottom-nav { isolation: isolate; }
+@media (prefers-reduced-motion: reduce) {
+  .rine-shell *, .rine-chat * { scroll-behavior: auto; }
+}

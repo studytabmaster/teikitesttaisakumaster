@@ -19,7 +19,8 @@ export function useBlocks() {
   }, [user]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) { setBlockedIds([]); setLoading(false); return; }
+    setLoading(true);
     void load();
   }, [user, load]);
 

@@ -67,6 +67,7 @@ export type Group = {
   created_at: string;
   updated_at: string;
   is_open?: boolean;
+  is_adult?: boolean;
   description?: string;
   requires_approval?: boolean;
 };

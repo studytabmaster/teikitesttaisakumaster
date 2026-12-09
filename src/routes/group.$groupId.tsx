@@ -1,6 +1,6 @@
 import { StaffBadge } from "@/components/StaffBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { uploadToCloudinary, isLateNightJST } from "@/lib/cloudinary";
+import { uploadMedia, uploadAvatar } from "@/lib/media-upload";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -157,6 +157,22 @@ function GroupChatPage() {
   const [group, setGroup] = useState<Group | null>(null);
   const [members, setMembers] = useState<Profile[]>([]);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
+  const [hasOlder, setHasOlder] = useState(true);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const skipScroll = useRef(false);
+  const loadOlder = async () => {
+    const oldest = messages[0];
+    if (!oldest || loadingOlder) return;
+    setLoadingOlder(true);
+    const { data, error } = await supabase.from("group_messages").select("*").eq("group_id", groupId).lt("created_at", oldest.created_at).order("created_at", { ascending: false }).limit(30);
+    if (error) toast.error("過去のメッセージを読み込めませんでした");
+    else {
+      setHasOlder((data?.length ?? 0) === 30);
+      skipScroll.current = true;
+      setMessages((prev) => [...((data ?? []) as GroupMessage[]).reverse().filter((m) => !prev.some((p) => p.id === m.id)), ...prev]);
+    }
+    setLoadingOlder(false);
+  };
   const [text, setText] = useState("");
   const [uploading, setUploading] = useState(false);
 
@@ -222,7 +238,7 @@ function GroupChatPage() {
           .select("*")
           .eq("group_id", groupId)
           .order("created_at", { ascending: false })
-          .limit(100),
+          .limit(30),
       ]);
 
       if (cancelled) return;
@@ -286,18 +302,14 @@ function GroupChatPage() {
           table: "group_reads",
           filter: `group_id=eq.${groupId}`,
         },
-        () => {
-          void supabase
-            .from("group_reads")
-            .select("*")
-            .eq("group_id", groupId)
-            .then(({ data }) => {
-              if (data) setReads(data as GroupRead[]);
-            });
+        (payload) => {
+          const receipt = payload.new as GroupRead;
+          if (!receipt.user_id) return;
+          setReads((prev) => [...prev.filter((r) => r.user_id !== receipt.user_id), receipt]);
         },
       )
       .on("broadcast", { event: "msg" }, (event) => {
-        const incoming = event.payload as GroupMessage;
+        const incoming = event["payload"] as GroupMessage;
         if (!incoming || incoming.group_id !== groupId) return;
         setMessages((prev) => {
           if (prev.some((m) => m.id === incoming.id)) return prev;
@@ -325,6 +337,7 @@ function GroupChatPage() {
   }, [groupId, user, loadMembers]);
 
   useEffect(() => {
+    if (skipScroll.current) { skipScroll.current = false; return; }
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length]);
 
@@ -413,10 +426,11 @@ function GroupChatPage() {
     if (error) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       enqueueMessage({
-        type: "group",
+        kind: "group",
+        senderId: user.id,
         targetId: groupId,
         content,
-        replyToId: currentReply?.id ?? null,
+
       });
       toast.info("オフラインのため送信待ちキューに保存しました");
       return;
@@ -431,41 +445,27 @@ function GroupChatPage() {
 
   const pickMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !user) return;
-
-    if (isLateNightJST()) {
-      toast.error("深夜1〜6時はサーバー負荷軽減のため画像送信を休止しています");
-      if (fileRef.current) fileRef.current.value = "";
-      return;
-    }
-
+    e.target.value = "";
+    if (!file || !user || uploading) return;
     setUploading(true);
-    const isVideo = file.type.startsWith("video/");
-    const mediaType = isVideo ? "video" : "image";
-
-    const secureUrl = await uploadToCloudinary(file);
-    if (!secureUrl) {
+    try {
+      const url = await uploadMedia(file, user.id);
+      const { data, error } = await supabase.from("group_messages").insert({
+        group_id: groupId, sender_id: user.id, content: "", image_url: url,
+        media_type: file.type.startsWith("video/") ? "video" : "image",
+        reply_to_id: replyTo?.id ?? null,
+      }).select().single();
+      if (error) throw error;
+      if (data) {
+        const message = data as GroupMessage;
+        setMessages((prev) => prev.some((m) => m.id === message.id) ? prev : [...prev, message]);
+        broadcastMessage(message);
+      }
+      setReplyTo(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "画像を送信できませんでした");
+    } finally {
       setUploading(false);
-      toast.error("画像をアップロードできませんでした");
-      if (fileRef.current) fileRef.current.value = "";
-      return;
-    }
-
-    const { error } = await supabase.from("group_messages").insert({
-      group_id: groupId,
-      sender_id: user.id,
-      content: "",
-      image_url: secureUrl,
-      media_type: mediaType,
-      reply_to_id: replyTo?.id ?? null,
-    });
-
-    setUploading(false);
-    setReplyTo(null);
-    if (fileRef.current) fileRef.current.value = "";
-
-    if (error) {
-      toast.error("送信できませんでした");
     }
   };
 
@@ -486,7 +486,7 @@ function GroupChatPage() {
     }
 
     const res = await deleteGroupMessage({ data: { messageId: msg.id } });
-    if (!res.ok) {
+    if (!res.success) {
       toast.error("削除できませんでした");
     }
   };
@@ -557,16 +557,17 @@ function GroupChatPage() {
 
   return (
     <div
+      data-theme={theme}
       className={cn(
-        "mx-auto flex h-screen w-full max-w-lg flex-col",
-        isLineTheme ? "bg-[#849ebf]" : "bg-chat",
+        "rine-chat mx-auto flex h-dvh w-full max-w-lg flex-col",
+        isLineTheme ? "bg-chat" : "bg-chat",
       )}
     >
       <header
         className={cn(
           "flex items-center gap-2 border-b px-3 py-3 backdrop-blur",
           isLineTheme
-            ? "border-white/15 bg-[#849ebf]/95 text-white"
+            ? "border-border/15 bg-chat text-primary-foreground"
             : "border-border bg-background/95 text-foreground",
         )}
       >
@@ -575,7 +576,7 @@ function GroupChatPage() {
           variant="ghost"
           size="icon"
           aria-label="戻る"
-          className={isLineTheme ? "text-white hover:bg-white/10" : ""}
+          className={isLineTheme ? "text-primary-foreground hover:bg-card/10" : ""}
         >
           <Link to={group?.is_open ? "/open" : "/groups"}>
             <ArrowLeft className="size-5" />
@@ -596,7 +597,7 @@ function GroupChatPage() {
           <span
             className={cn(
               "block text-[11px] leading-tight",
-              isLineTheme ? "text-white/70" : "text-muted-foreground",
+              isLineTheme ? "text-primary-foreground/70" : "text-muted-foreground",
             )}
           >
             {members.length}人のメンバー
@@ -615,7 +616,7 @@ function GroupChatPage() {
               size="icon"
               aria-label="音声通話を開始"
               title="音声通話を開始"
-              className={isLineTheme ? "text-white hover:bg-white/10" : ""}
+              className={isLineTheme ? "text-primary-foreground hover:bg-card/10" : ""}
               onClick={() =>
                 void joinCall(groupId, group?.name ?? "ルーム", false)
               }
@@ -627,7 +628,7 @@ function GroupChatPage() {
               size="icon"
               aria-label="ビデオ通話を開始"
               title="ビデオ通話を開始"
-              className={isLineTheme ? "text-white hover:bg-white/10" : ""}
+              className={isLineTheme ? "text-primary-foreground hover:bg-card/10" : ""}
               onClick={() =>
                 void joinCall(groupId, group?.name ?? "ルーム", true)
               }
@@ -651,18 +652,19 @@ function GroupChatPage() {
         />
       </header>
 
-      <div className="flex-1 space-y-2 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {messages.length === 0 && (
           <p
             className={cn(
               "py-10 text-center text-sm",
-              isLineTheme ? "text-white/70" : "text-foreground/50",
+              isLineTheme ? "text-primary-foreground/70" : "text-foreground/50",
             )}
           >
             最初のメッセージを送ってみましょう
           </p>
         )}
 
+        {hasOlder && messages.length >= 30 && <div className="text-center"><Button variant="secondary" size="sm" disabled={loadingOlder} onClick={loadOlder}>{loadingOlder ? "読み込み中…" : "過去のメッセージを見る"}</Button></div>}
         {messages.map((m, index) => {
           const mine = m.sender_id === user?.id;
           const sender = members.find((p) => p.id === m.sender_id);
@@ -672,7 +674,7 @@ function GroupChatPage() {
 
           const datePillNode = showDatePill ? (
             <div className="my-3 flex justify-center">
-              <span className="rounded-full bg-black/25 px-3 py-1 text-xs font-medium text-white shadow-sm backdrop-blur-sm">
+              <span className="rounded-full bg-foreground/25 px-3 py-1 text-xs font-medium text-primary-foreground shadow-sm backdrop-blur-sm">
                 {formatDatePill(m.created_at)}
               </span>
             </div>
@@ -691,7 +693,7 @@ function GroupChatPage() {
                     className={cn(
                       "flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-medium shadow-sm backdrop-blur-sm",
                       isLineTheme
-                        ? "bg-black/25 text-white"
+                        ? "bg-foreground/25 text-primary-foreground"
                         : "bg-muted/80 text-muted-foreground",
                     )}
                   >
@@ -800,7 +802,7 @@ function GroupChatPage() {
                           className={cn(
                             "mb-0.5 flex items-center text-left text-[11px] font-medium transition-opacity hover:opacity-80",
                             isLineTheme
-                              ? "text-white/90 drop-shadow-sm"
+                              ? "text-primary-foreground/90 drop-shadow-sm"
                               : "text-foreground/70",
                           )}
                         >
@@ -810,7 +812,7 @@ function GroupChatPage() {
                             className={cn(
                               "ml-1 font-mono text-[9px]",
                               isLineTheme
-                                ? "text-white/60"
+                                ? "text-primary-foreground/60"
                                 : "text-foreground/40",
                             )}
                           >
@@ -859,7 +861,7 @@ function GroupChatPage() {
                     <p
                       className={cn(
                         "mb-0.5 text-[11px]",
-                        isLineTheme ? "text-white/80" : "text-foreground/60",
+                        isLineTheme ? "text-primary-foreground/80" : "text-foreground/60",
                       )}
                     >
                       メンバー
@@ -897,8 +899,8 @@ function GroupChatPage() {
                             "rounded-2xl px-3.5 py-2 text-sm",
                             isLineTheme
                               ? mine
-                                ? "rounded-br-sm bg-[#85e24a] text-black"
-                                : "rounded-bl-sm bg-white text-black"
+                                ? "rounded-br-sm bubble-out text-foreground"
+                                : "rounded-bl-sm bg-card text-foreground"
                               : mine
                                 ? "bubble-out rounded-br-sm"
                                 : "bubble-in rounded-bl-sm",
@@ -920,7 +922,7 @@ function GroupChatPage() {
                         "mt-0.5 text-[10px]",
                         mine ? "text-right" : "",
                         isLineTheme
-                          ? "font-medium text-white/90 drop-shadow-sm"
+                          ? "font-medium text-primary-foreground/90 drop-shadow-sm"
                           : "text-primary",
                       )}
                     >
@@ -934,7 +936,7 @@ function GroupChatPage() {
                     "mb-1 flex flex-col text-[10px]",
                     mine ? "items-end" : "items-start",
                     isLineTheme
-                      ? "text-white/85 drop-shadow-sm"
+                      ? "text-primary-foreground/85 drop-shadow-sm"
                       : "text-foreground/50",
                   )}
                 >
@@ -942,7 +944,7 @@ function GroupChatPage() {
                     <span
                       className={cn(
                         isLineTheme
-                          ? "font-medium text-white/90"
+                          ? "font-medium text-primary-foreground/90"
                           : "text-foreground/60",
                       )}
                     >
@@ -959,7 +961,7 @@ function GroupChatPage() {
                   className={cn(
                     "mb-1 rounded-full p-1 transition-colors",
                     isLineTheme
-                      ? "text-white/60 hover:bg-white/10 hover:text-white"
+                      ? "text-primary-foreground/60 hover:bg-card/10 hover:text-primary-foreground"
                       : "text-foreground/30 hover:bg-foreground/10 hover:text-primary",
                   )}
                 >
@@ -975,7 +977,7 @@ function GroupChatPage() {
                     className={cn(
                       "mb-1 rounded-full p-1 transition-colors",
                       isLineTheme
-                        ? "text-white/60 hover:bg-white/10 hover:text-destructive"
+                        ? "text-primary-foreground/60 hover:bg-card/10 hover:text-destructive"
                         : "text-foreground/30 hover:bg-foreground/10 hover:text-destructive",
                     )}
                   >
@@ -1028,7 +1030,7 @@ function GroupChatPage() {
         className={cn(
           "flex items-center gap-2 border-t px-3 py-3 backdrop-blur",
           isLineTheme
-            ? "border-white/15 bg-[#849ebf]/95"
+            ? "border-border/15 bg-chat"
             : "border-border bg-background/95",
         )}
       >
@@ -1046,7 +1048,7 @@ function GroupChatPage() {
           size="icon"
           aria-label="画像・動画を送信"
           disabled={uploading}
-          className={isLineTheme ? "text-white hover:bg-white/10" : ""}
+          className={isLineTheme ? "text-primary-foreground hover:bg-card/10" : ""}
           onClick={() => fileRef.current?.click()}
         >
           <ImagePlus className="size-5" />
@@ -1058,7 +1060,7 @@ function GroupChatPage() {
           placeholder="メッセージを入力"
           className={cn(
             "rounded-full",
-            isLineTheme && "border-white/20 bg-white/95 text-black placeholder:text-black/50",
+            isLineTheme && "border-border/20 bg-card/95 text-foreground placeholder:text-foreground/50",
           )}
         />
 
@@ -1067,7 +1069,7 @@ function GroupChatPage() {
           size="icon"
           className={cn(
             "rounded-full",
-            isLineTheme && "bg-[#06C755] text-white hover:bg-[#05b34c]",
+            isLineTheme && "bg-primary text-primary-foreground hover:bg-primary/90",
           )}
           aria-label="送信"
         >
@@ -1125,9 +1127,9 @@ function GroupSettingsDialog({
     if (open && group) {
       setName(group.name);
       setDescription(group.description ?? "");
-      setIsOpenRoom(group.is_open);
-      setRequiresApproval(group.requires_approval);
-      setIsAdult(group.is_adult);
+      setIsOpenRoom(group.is_open ?? false);
+      setRequiresApproval(group.requires_approval ?? false);
+      setIsAdult(group.is_adult ?? false);
       setAvatarPreview(group.avatar_url ?? null);
     }
   }, [open, group]);
@@ -1211,7 +1213,7 @@ function GroupSettingsDialog({
       .from("groups")
       .update({
         name: name.trim(),
-        description: description.trim() || null,
+        description: description.trim(),
         is_open: isOpenRoom,
         requires_approval: requiresApproval,
         is_adult: isAdult,
@@ -1237,12 +1239,9 @@ function GroupSettingsDialog({
     setAvatarUploading(true);
 
     try {
-      const compressed = await compressImage(file, {
-        maxWidth: 256,
-        maxHeight: 256,
-        quality: 0.85,
-        targetBytes: 300 * 1024,
-      });
+      const avatarData = await makeAvatarDataUrl(file);
+      const blob = await (await fetch(avatarData)).blob();
+      const compressed = new File([blob], "avatar.webp", { type: blob.type });
 
       const safetyDataUrl = await makeAvatarDataUrl(compressed);
       const check = await checkProfileAvatarSafety({
@@ -1256,7 +1255,7 @@ function GroupSettingsDialog({
         return;
       }
 
-      const secureUrl = await uploadToCloudinary(compressed);
+      const secureUrl = await uploadAvatar(compressed, user?.id ?? "");
       if (!secureUrl) {
         toast.error("アップロードに失敗しました");
         setAvatarUploading(false);
