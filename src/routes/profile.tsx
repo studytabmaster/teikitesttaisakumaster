@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Check, CircleHelp, Copy, ImagePlus, LogOut, Palette, ShieldAlert } from "lucide-react";
+import {
+  Check,
+  CircleHelp,
+  Copy,
+  ImagePlus,
+  KeyRound,
+  LogOut,
+  Palette,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,11 +20,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { initials } from "@/lib/rine";
 import { makeAvatarDataUrl, withTimeout } from "@/lib/compress";
 import { maskProfanity } from "@/lib/profanity";
 import { checkProfileAvatarSafety } from "./moderation.functions";
 import { useRineTheme, type RineTheme } from "@/lib/theme";
+import { createRecoveryCode, hasRecoveryCode } from "@/lib/recovery.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
@@ -42,6 +60,46 @@ function ProfilePage() {
   const [isStaff, setIsStaff] = useState(false);
   const [theme, setTheme] = useRineTheme();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // 復旧コード用ステート
+  const [hasCode, setHasCode] = useState<boolean | null>(null);
+  const [issuedCode, setIssuedCode] = useState<string | null>(null);
+  const [codeModalOpen, setCodeModalOpen] = useState(false);
+  const [issuingCode, setIssuingCode] = useState(false);
+
+  // 復旧コードの有無を確認
+  useEffect(() => {
+    if (!user) return;
+    void hasRecoveryCode()
+      .then((res) => {
+        setHasCode(!!res.createdAt);
+      })
+      .catch(() => {
+        setHasCode(false);
+      });
+  }, [user]);
+
+  // 新しい復旧コードを発行
+  const handleIssueRecoveryCode = async () => {
+    setIssuingCode(true);
+    try {
+      const res = await createRecoveryCode();
+      setIssuedCode(res.code);
+      setHasCode(true);
+      setCodeModalOpen(true);
+      toast.success("復旧コードを発行しました");
+    } catch (err: any) {
+      toast.error(err?.message || "発行に失敗しました");
+    } finally {
+      setIssuingCode(false);
+    }
+  };
+
+  const copyRecoveryCode = async () => {
+    if (!issuedCode) return;
+    await navigator.clipboard.writeText(issuedCode);
+    toast.success("復旧コードをコピーしました");
+  };
 
   const pickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -71,7 +129,6 @@ function ProfilePage() {
       }
 
       toast.loading("保存中…", { id: toastId });
-      // 小さく圧縮したアイコンをそのまま保存（期限切れで消えない・外部保存不要）
       const { error: saveErr } = await supabase.from("profiles").update({ avatar_url: dataUrl }).eq("id", user.id);
       if (saveErr) {
         toast.error("画像の保存に失敗しました。もう一度お試しください", { id: toastId });
@@ -156,6 +213,7 @@ function ProfilePage() {
       </div>
 
       <div className="space-y-6 px-6 py-6">
+        {/* フレンドID */}
         <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
           <p className="text-xs text-muted-foreground">あなたのフレンドID</p>
           <div className="mt-1 flex items-center justify-between gap-3">
@@ -170,6 +228,35 @@ function ProfilePage() {
           <p className="mt-2 text-xs text-muted-foreground">
             このIDを友だちに伝えると、追加してもらえます。IDは登録時に自動で割り当てられ、変更できません。
           </p>
+        </div>
+
+        {/* パスワード復旧コード管理 */}
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-soft space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <KeyRound className="size-4 text-primary" />
+              <h2 className="text-sm font-bold">パスワード復旧コード</h2>
+            </div>
+            {hasCode && (
+              <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="size-3.5" />
+                発行済み
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            パスワードを忘れた際に自分自身で再設定できる非常用コードを発行できます。
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full text-xs font-bold"
+            disabled={issuingCode}
+            onClick={handleIssueRecoveryCode}
+          >
+            <KeyRound className="mr-2 size-3.5" />
+            {issuingCode ? "発行中…" : hasCode ? "新しい復旧コードを再発行する" : "復旧コードを発行する"}
+          </Button>
         </div>
 
         {/* デザインテーマ設定 */}
@@ -321,6 +408,47 @@ function ProfilePage() {
           </Button>
         </div>
       </div>
+
+      {/* 発行コード表示ダイアログ */}
+      <Dialog open={codeModalOpen} onOpenChange={setCodeModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="size-5 text-primary" />
+              復旧コードが発行されました
+            </DialogTitle>
+            <DialogDescription>
+              このコードはパスワードを忘れた際に1度だけ使用できます。スクリーンショットやメモに残して大切に保管してください。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="my-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-center">
+            <p className="text-xs text-muted-foreground mb-1">あなたの復旧コード</p>
+            <p className="font-mono text-2xl font-black tracking-widest text-primary">
+              {issuedCode}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Button
+              type="button"
+              className="w-full font-bold"
+              onClick={copyRecoveryCode}
+            >
+              <Copy className="mr-2 size-4" />
+              復旧コードをコピーする
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => setCodeModalOpen(false)}
+            >
+              控えたので閉じる
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
