@@ -7,9 +7,17 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { isValidUsername, normalizeUsername, usernameToEmail } from "@/lib/username";
+import { resetPasswordWithCode } from "@/lib/recovery.functions";
 import { cn } from "@/lib/utils";
-import { Tv, Smartphone, RefreshCw, Gift, LogIn, UserPlus } from "lucide-react";
+import { Tv, Smartphone, RefreshCw, Gift, LogIn, UserPlus, KeyRound } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -43,7 +51,6 @@ async function toInternalPassword(raw: string): Promise<string> {
       .join("");
     return `R1ne_${hex.slice(0, 20)}!`;
   } catch {
-    // 古いブラウザ等でのフォールバック
     return `R1ne_${raw}_Secured!`;
   }
 }
@@ -56,6 +63,14 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // パスワード復旧ダイアログ用ステート
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [resetName, setResetName] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
 
   // テレビ認証用ステート
   const [tvRole, setTvRole] = useState<"display" | "approve">("display");
@@ -203,7 +218,6 @@ function AuthPage() {
           throw error;
         }
 
-        // 招待コードの適用処理
         if (inviteCode.trim()) {
           try {
             await supabase.rpc("record_invitation", {
@@ -220,14 +234,12 @@ function AuthPage() {
           void navigate({ to: "/" });
         }
       } else {
-        // ログイン処理（新ハッシュ方式で試し、失敗した場合は生パスワードでも再試行）
         let signInRes = await supabase.auth.signInWithPassword({
           email,
           password: securePassword,
         });
 
         if (signInRes.error) {
-          // 過去に登録したアカウントの生パスワードでのフォールバック
           signInRes = await supabase.auth.signInWithPassword({
             email,
             password,
@@ -247,6 +259,59 @@ function AuthPage() {
       toast.error(err instanceof Error ? err.message : "うまくいきませんでした");
     } finally {
       setBusy(false);
+    }
+  };
+
+  // 復旧コードによるパスワード再設定の送信
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetName = resetName.trim();
+    if (!isValidUsername(targetName)) {
+      toast.error("登録している名前を入力してください");
+      return;
+    }
+    if (!resetCode.trim()) {
+      toast.error("復旧コードを入力してください");
+      return;
+    }
+    if (resetNewPassword.length < 6) {
+      toast.error("新しいパスワードは6文字以上で入力してください");
+      return;
+    }
+    if (resetNewPassword !== resetConfirmPassword) {
+      toast.error("パスワードが一致しません");
+      return;
+    }
+
+    setResetBusy(true);
+    try {
+      const email = usernameToEmail(targetName);
+      const securePassword = await toInternalPassword(resetNewPassword);
+      const res = await resetPasswordWithCode({
+        data: {
+          email,
+          code: resetCode.trim(),
+          password: securePassword,
+        },
+      });
+
+      if (!res.ok) {
+        toast.error(res.error || "再設定できませんでした");
+        return;
+      }
+
+      toast.success("パスワードを再設定しました！新しいパスワードでログインしてください");
+      setName(targetName);
+      setPassword(resetNewPassword);
+      setForgotOpen(false);
+      setMode("login");
+      setResetCode("");
+      setResetNewPassword("");
+      setResetConfirmPassword("");
+    } catch (err: any) {
+      toast.error(err?.message || "再設定に失敗しました");
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -272,7 +337,7 @@ function AuthPage() {
           </p>
         </div>
 
-        {/* タブ切り替え（新規・ログイン・テレビ認証） */}
+        {/* タブ切り替え */}
         <div className="mb-5 grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
           <button
             type="button"
@@ -335,7 +400,21 @@ function AuthPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="password">パスワード</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">パスワード</Label>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetName(name);
+                      setForgotOpen(true);
+                    }}
+                    className="text-[11px] text-muted-foreground hover:text-primary transition-colors underline"
+                  >
+                    パスワードを忘れた場合
+                  </button>
+                )}
+              </div>
               <Input
                 id="password"
                 type="password"
@@ -348,7 +427,6 @@ function AuthPage() {
               />
             </div>
 
-            {/* 新規登録時のみ表示される招待コード入力欄 */}
             {mode === "signup" && (
               <div className="space-y-1.5 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-3">
                 <div className="flex items-center justify-between">
@@ -367,7 +445,6 @@ function AuthPage() {
               </div>
             )}
 
-            {/* メインの送信ボタン（Googleに行かず名前とパスワードで即登録・ログイン） */}
             <Button type="submit" className="w-full font-bold mt-2" disabled={busy}>
               {mode === "signup" ? (
                 <>
@@ -463,6 +540,97 @@ function AuthPage() {
           登録した名前とパスワードは忘れないよう大切に控えておいてください。
         </p>
       </div>
+
+      {/* パスワード再設定ダイアログ */}
+      <Dialog open={forgotOpen} onOpenChange={setForgotOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="size-5 text-primary" />
+              パスワードの再設定
+            </DialogTitle>
+            <DialogDescription>
+              事前にプロフィールから発行した「復旧コード」を使って、パスワードを新しく設定します。
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleResetPassword} className="space-y-3.5 pt-1">
+            <div className="space-y-1">
+              <Label htmlFor="reset-name" className="text-xs">名前（ニックネーム）</Label>
+              <Input
+                id="reset-name"
+                required
+                value={resetName}
+                onChange={(e) => setResetName(e.target.value)}
+                placeholder="例: たろう"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="reset-code" className="text-xs">復旧コード（12桁）</Label>
+              <Input
+                id="reset-code"
+                required
+                value={resetCode}
+                onChange={(e) => setResetCode(e.target.value.toUpperCase())}
+                placeholder="例: ABCD-EFGH-JKLM"
+                className="font-mono text-xs uppercase"
+              />
+              <p className="text-[10px] text-muted-foreground">
+                ※ ハイフンは入力してもしなくても問題ありません
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="reset-new-pw" className="text-xs">新しいパスワード</Label>
+              <Input
+                id="reset-new-pw"
+                type="password"
+                required
+                minLength={6}
+                value={resetNewPassword}
+                onChange={(e) => setResetNewPassword(e.target.value)}
+                placeholder="6文字以上"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="reset-confirm-pw" className="text-xs">新しいパスワード（確認）</Label>
+              <Input
+                id="reset-confirm-pw"
+                type="password"
+                required
+                minLength={6}
+                value={resetConfirmPassword}
+                onChange={(e) => setResetConfirmPassword(e.target.value)}
+                placeholder="もう一度入力"
+                className="text-xs"
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1 text-xs"
+                onClick={() => setForgotOpen(false)}
+                disabled={resetBusy}
+              >
+                キャンセル
+              </Button>
+              <Button
+                type="submit"
+                className="flex-1 text-xs font-bold"
+                disabled={resetBusy}
+              >
+                {resetBusy ? "再設定中..." : "パスワードを更新"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
