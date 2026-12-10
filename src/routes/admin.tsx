@@ -3,6 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Ban,
+  Check,
+  Copy,
   Eye,
   EyeOff,
   Filter,
@@ -33,6 +35,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { formatListTime, initials } from "@/lib/rine";
 import {
   adminBroadcastToRooms,
@@ -58,6 +68,7 @@ import {
   type AdminUser,
   type InviteLeaderboardItem,
 } from "@/lib/admin.functions";
+import { adminIssueTempPassword } from "@/lib/recovery.functions";
 import { RankBadge } from "@/components/RankBadge";
 import { PasscodeManager } from "@/components/PasscodeManager";
 import { StaffList } from "@/components/StaffList";
@@ -85,6 +96,17 @@ function errorMessage(e: unknown) {
   return e instanceof Error && e.message ? e.message : "うまくいきませんでした";
 }
 
+// 内部ハッシュ計算（auth.tsx と完全一致のアルゴリズム）
+async function toInternalPassword(raw: string): Promise<string> {
+  const enc = new TextEncoder();
+  const data = enc.encode(`${raw}:rine_salt_v1`);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  const hex = Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `Rine_${hex.slice(0, 24)}!9A`;
+}
+
 function AdminPage() {
   const { user } = useAuth();
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -97,6 +119,13 @@ function AdminPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState("");
   const [userFilter, setUserFilter] = useState<"all" | "banned" | "muted" | "staff">("all");
+
+  // 仮パスワード発行モーダル用
+  const [tempPwUser, setTempPwUser] = useState<AdminUser | null>(null);
+  const [tempPwValue, setTempPwValue] = useState("");
+  const [tempPwBusy, setTempPwBusy] = useState(false);
+  const [tempPwCopied, setTempPwCopied] = useState(false);
+  const [tempPwSuccess, setTempPwSuccess] = useState(false);
 
   // メッセージ横断検索・削除
   const [messages, setMessages] = useState<AdminMessage[]>([]);
@@ -112,7 +141,7 @@ function AdminPage() {
   const [announcement, setAnnouncement] = useState("");
   const [sendingAnnounce, setSendingAnnounce] = useState(false);
 
-  // 【新機能】全ルーム一斉通知
+  // 全ルーム一斉通知
   const [broadcastMessage, setBroadcastMessage] = useState("");
   const [broadcastTarget, setBroadcastTarget] = useState<"open_only" | "all">("open_only");
   const [broadcastAsSystem, setBroadcastAsSystem] = useState(false);
@@ -153,6 +182,47 @@ function AdminPage() {
   const closeAnnouncement = useServerFn(adminCloseAnnouncement);
   const broadcastToRooms = useServerFn(adminBroadcastToRooms);
   const fetchLeaderboard = useServerFn(adminGetInviteLeaderboard);
+  const issueTempPw = useServerFn(adminIssueTempPassword);
+
+  const openTempPasswordModal = (u: AdminUser) => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const rand = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => chars[b % chars.length]).join("");
+    setTempPwUser(u);
+    setTempPwValue(`Rine${rand}!`);
+    setTempPwCopied(false);
+    setTempPwSuccess(false);
+  };
+
+  const handleIssueTempPassword = async () => {
+    if (!tempPwUser || !tempPwValue.trim()) return;
+    setTempPwBusy(true);
+    try {
+      const internalPassword = await toInternalPassword(tempPwValue.trim());
+      await issueTempPw({
+        data: {
+          userId: tempPwUser.id,
+          internalPassword,
+        },
+      });
+      setTempPwSuccess(true);
+      toast.success(`${tempPwUser.display_name} さんの仮パスワードを設定しました`);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setTempPwBusy(false);
+    }
+  };
+
+  const handleCopyTempPassword = async () => {
+    try {
+      await navigator.clipboard.writeText(tempPwValue);
+      setTempPwCopied(true);
+      toast.success("仮パスワードをコピーしました");
+      setTimeout(() => setTempPwCopied(false), 2000);
+    } catch {
+      toast.error("コピーに失敗しました");
+    }
+  };
 
   const loadUsers = useCallback(
     async (q?: string) => {
@@ -381,7 +451,7 @@ function AdminPage() {
     }
   };
 
-  // 【新機能】全ルームへの一斉通知送信
+  // 全ルームへの一斉通知送信
   const handleBroadcastToRooms = async () => {
     const text = broadcastMessage.trim();
     if (!text) {
@@ -600,7 +670,7 @@ function AdminPage() {
             )}
           </TabsContent>
 
-          {/* 2. 【新機能】一斉通知タブ */}
+          {/* 2. 一斉通知タブ */}
           <TabsContent value="broadcast" className="space-y-4 pt-2">
             <div className="rounded-2xl border bg-card p-4 sm:p-6 space-y-4">
               <div className="flex items-center gap-2 border-b pb-3">
@@ -924,6 +994,15 @@ function AdminPage() {
                         {isAdmin && (
                           <>
                             <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openTempPasswordModal(u)}
+                              className="h-7 text-[11px] border-primary/30 text-primary hover:bg-primary/10"
+                              title="このユーザーの仮パスワードを発行"
+                            >
+                              <KeyRound className="size-3 mr-1" /> 仮PW発行
+                            </Button>
+                            <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => changeRole(u, u.role === "moderator" ? null : "moderator")}
@@ -1083,6 +1162,79 @@ function AdminPage() {
           )}
         </Tabs>
       </div>
+
+      {/* 仮パスワード発行ダイアログ */}
+      <Dialog open={!!tempPwUser} onOpenChange={(open) => !open && setTempPwUser(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <KeyRound className="size-5 text-primary" /> 仮パスワード発行
+            </DialogTitle>
+            <DialogDescription>
+              対象ユーザー: <span className="font-bold text-foreground">{tempPwUser?.display_name}</span> (ID: {tempPwUser?.friend_code})
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              発行した仮パスワードは即座に適用され、ユーザーはこのパスワードでログインできるようになります。
+            </p>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">設定する仮パスワード</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={tempPwValue}
+                  onChange={(e) => setTempPwValue(e.target.value)}
+                  disabled={tempPwBusy || tempPwSuccess}
+                  className="font-mono text-sm tracking-wide"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={handleCopyTempPassword}
+                  title="コピー"
+                >
+                  {tempPwCopied ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
+                </Button>
+              </div>
+            </div>
+
+            {tempPwSuccess && (
+              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-600 dark:text-emerald-400 space-y-1">
+                <p className="font-bold flex items-center gap-1.5">
+                  <Check className="size-4" /> 仮パスワードを発行しました！
+                </p>
+                <p className="text-[11px] opacity-90">
+                  上記パスワードを本人にお伝えください。ログイン後、プロフィールからパスワードの再変更を推奨してください。
+                </p>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex-row justify-end gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setTempPwUser(null)}
+            >
+              閉じる
+            </Button>
+            {!tempPwSuccess && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={tempPwBusy || !tempPwValue.trim()}
+                onClick={handleIssueTempPassword}
+              >
+                {tempPwBusy ? "設定中…" : "仮パスワードを適用"}
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }
