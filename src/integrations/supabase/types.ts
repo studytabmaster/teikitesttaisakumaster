@@ -19,6 +19,7 @@ export type Database = {
           key: string
           last_run_at: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           last_run_at?: string
@@ -37,6 +38,7 @@ export type Database = {
           reason: string
           until: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -60,6 +62,7 @@ export type Database = {
           created_at: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           blocked_id: string
           blocker_id: string
@@ -84,6 +87,7 @@ export type Database = {
           to_user: string
           video: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           from_user: string
@@ -112,6 +116,7 @@ export type Database = {
           sender_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -135,6 +140,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           friend_id: string
@@ -159,6 +165,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -194,6 +201,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -227,6 +235,7 @@ export type Database = {
           reply_to_id: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string
           created_at?: string
@@ -273,6 +282,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           group_id: string
@@ -313,6 +323,7 @@ export type Database = {
           requires_approval: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -348,6 +359,7 @@ export type Database = {
           invited_id: string
           inviter_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -389,6 +401,7 @@ export type Database = {
           reply_to_id: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string
           created_at?: string
@@ -435,9 +448,10 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           adult_verified_at?: string | null
-          avatar_key?: string | null
+          avatar_key?: never
           avatar_url?: string | null
           birth_date?: string | null
           created_at?: string
@@ -450,7 +464,7 @@ export type Database = {
         }
         Update: {
           adult_verified_at?: string | null
-          avatar_key?: string | null
+          avatar_key?: never
           avatar_url?: string | null
           birth_date?: string | null
           created_at?: string
@@ -476,6 +490,7 @@ export type Database = {
           reporter_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           context?: string
           created_at?: string
@@ -524,6 +539,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           used_count: number
         }
+        ComputedFields: never
         Insert: {
           code_hash: string
           created_at?: string
@@ -560,6 +576,7 @@ export type Database = {
           until: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -582,6 +599,7 @@ export type Database = {
           last_seen_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ip: string
           last_seen_at?: string
@@ -602,6 +620,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           reason?: string
           strikes?: number
@@ -625,6 +644,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -701,12 +721,15 @@ export type Database = {
         Returns: string
       }
       cancel_friend_request: { Args: { _request_id: string }; Returns: boolean }
-      cleanup_old_data: { Args: never; Returns: undefined }
+      cleanup_old_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       confirm_adult: { Args: { _birth_date: string }; Returns: boolean }
-      generate_friend_code: { Args: never; Returns: string }
-      get_client_ip: { Args: never; Returns: string }
+      generate_friend_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_client_ip: { Args: Record<PropertyKey, never>; Returns: string }
       get_invite_leaderboard: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           display_name: string
@@ -716,7 +739,7 @@ export type Database = {
         }[]
       }
       get_staff_ids: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
