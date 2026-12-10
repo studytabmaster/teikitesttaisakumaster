@@ -622,7 +622,7 @@ function ChatPage() {
       </header>
 
       {/* メッセージ表示エリア */}
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-4">
+      <div className="rine-msgs min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3.5 py-4">
         {messages.length === 0 && (
           <div className="py-16 text-center">
             <span className="rounded-full bg-black/20 px-4 py-1.5 text-xs text-white backdrop-blur-xs">
@@ -751,9 +751,9 @@ function ChatPage() {
                             "rounded-2xl px-3.5 py-2 text-[14.5px] leading-relaxed shadow-xs",
                             // 自分の吹き出し: LINE公式グリーン (#85E248 / #84E466)
                             mine
-                              ? "rounded-tr-xs bg-[#85E248] text-[#111111]"
+                              ? "rine-out rounded-tr-xs bg-[#85E248] text-[#111111]"
                               : // 相手の吹き出し: ホワイト
-                                "rounded-tl-xs bg-white text-[#111111] dark:bg-card dark:text-foreground",
+                                "rine-in rounded-tl-xs bg-white text-[#111111] dark:bg-card dark:text-foreground",
                           ),
                     )}
                   >

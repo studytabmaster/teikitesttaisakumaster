@@ -120,6 +120,27 @@
       "when": 1794020374648,
       "tag": "0016_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796896104038,
+      "tag": "0017_friends_only_dm_and_last_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796896193944,
+      "tag": "0018_password_recovery_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796896236924,
+      "tag": "0019_find_user_by_email_fn",
+      "breakpoints": true
     }
   ]
 }

@@ -444,6 +444,7 @@ export type Database = {
           display_name: string
           friend_code: string
           id: string
+          last_seen_at: string | null
           status_message: string
           updated_at: string
           username: string | null
@@ -458,6 +459,7 @@ export type Database = {
           display_name?: string
           friend_code: string
           id: string
+          last_seen_at?: string | null
           status_message?: string
           updated_at?: string
           username?: string | null
@@ -471,9 +473,35 @@ export type Database = {
           display_name?: string
           friend_code?: string
           id?: string
+          last_seen_at?: string | null
           status_message?: string
           updated_at?: string
           username?: string | null
+        }
+        Relationships: []
+      }
+      recovery_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          failed_attempts: number
+          locked_until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code_hash: string
+          created_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -675,6 +703,7 @@ export type Database = {
           display_name: string
           friend_code: string
           id: string
+          last_seen_at: string | null
           status_message: string
           updated_at: string
           username: string | null
@@ -697,6 +726,7 @@ export type Database = {
           display_name: string
           friend_code: string
           id: string
+          last_seen_at: string | null
           status_message: string
           updated_at: string
           username: string | null
@@ -723,6 +753,7 @@ export type Database = {
       cancel_friend_request: { Args: { _request_id: string }; Returns: boolean }
       cleanup_old_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       confirm_adult: { Args: { _birth_date: string }; Returns: boolean }
+      find_user_id_by_email: { Args: { _email: string }; Returns: string }
       generate_friend_code: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -786,6 +817,7 @@ export type Database = {
           display_name: string
           friend_code: string
           id: string
+          last_seen_at: string | null
           status_message: string
           updated_at: string
           username: string | null
@@ -808,6 +840,7 @@ export type Database = {
           display_name: string
           friend_code: string
           id: string
+          last_seen_at: string | null
           status_message: string
           updated_at: string
           username: string | null
@@ -819,6 +852,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
       unmute_user: { Args: { _uid: string }; Returns: undefined }
     }
     Enums: {

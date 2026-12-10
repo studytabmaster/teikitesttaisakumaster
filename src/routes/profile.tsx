@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { initials } from "@/lib/rine";
 import { makeAvatarDataUrl, withTimeout } from "@/lib/compress";
-import { uploadAvatar } from "@/lib/media-upload";
 import { maskProfanity } from "@/lib/profanity";
 import { checkProfileAvatarSafety } from "./moderation.functions";
 import { useRineTheme, type RineTheme } from "@/lib/theme";
@@ -71,20 +70,17 @@ function ProfilePage() {
         return;
       }
 
-      toast.loading("アップロード中…", { id: toastId });
-      const publicUrl = await withTimeout(
-        uploadAvatar(new File([await (await fetch(dataUrl)).blob()], "avatar.webp", { type: dataUrl.startsWith("data:image/webp") ? "image/webp" : "image/jpeg" }), user.id),
-        8000,
-      ).catch(() => null);
-
-      if (!publicUrl) {
+      toast.loading("保存中…", { id: toastId });
+      // 小さく圧縮したアイコンをそのまま保存（期限切れで消えない・外部保存不要）
+      const { error: saveErr } = await supabase.from("profiles").update({ avatar_url: dataUrl }).eq("id", user.id);
+      if (saveErr) {
         toast.error("画像の保存に失敗しました。もう一度お試しください", { id: toastId });
         setBusy(false);
         return;
       }
-
-      setAvatarUrl(publicUrl);
-      toast.success("アイコンを設定しました。「変更を保存」を押してください", { id: toastId });
+      setAvatarUrl(dataUrl);
+      await refreshProfile();
+      toast.success("アイコンを変更しました", { id: toastId });
     } catch {
       toast.error("画像の処理に失敗しました", { id: toastId });
     } finally {
