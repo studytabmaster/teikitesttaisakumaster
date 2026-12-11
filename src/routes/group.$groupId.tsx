@@ -52,7 +52,6 @@ import {
 } from "@/components/ui/dialog";
 import { compressImage } from "@/lib/compress";
 import { GroupCallOverlay } from "@/components/GroupCallOverlay";
-import { sanitizeText } from "@/lib/sanitize";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -440,7 +439,7 @@ function GroupChatPage() {
 
     setSending(true);
     const rep = replyTo;
-    const body = sanitizeText(trimmed);
+   const body = trimmed;
 
     const { error } = await supabase.from("group_messages").insert({
       group_id: groupId,
@@ -538,7 +537,7 @@ function GroupChatPage() {
 
     await supabase.from("group_messages").insert({
       group_id: groupId,
-      sender_id: null,
+      sender_id: user.id,
       content: `${myName} さんが退出しました`,
       media_type: "system",
     });
@@ -884,7 +883,7 @@ function GroupChatPage() {
                   {!mine && sender && (
                     <div className="mb-1 flex items-center gap-1 px-1 text-[11px] font-semibold text-white/90 drop-shadow-xs">
                       <span>{sender.display_name}</span>
-                      <StaffBadge role={sender.role} />
+                      <StaffBadge userId={sender?.id} size={13} />
                     </div>
                   )}
 
@@ -1182,7 +1181,7 @@ function GroupSettingsDialog({
       applicant?.display_name || applicant?.username || "新しいメンバー";
     await supabase.from("group_messages").insert({
       group_id: groupId,
-      sender_id: null,
+      sender_id: user.id,
       content: `${applicantName} さんが参加しました`,
       media_type: "system",
     });
@@ -1254,7 +1253,7 @@ function GroupSettingsDialog({
       .from("groups")
       .update({
         name: name.trim(),
-        description: description.trim() || null,
+        description: description.trim() || undefined,
         is_open: isOpenRoom,
         requires_approval: requiresApproval,
         is_adult: isAdult,
@@ -1287,7 +1286,7 @@ function GroupSettingsDialog({
         target?.display_name || target?.username || "新しいメンバー";
       await supabase.from("group_messages").insert({
         group_id: groupId,
-        sender_id: null,
+        sender_id: user.id,
         content: `${invitedName} さんが参加しました`,
         media_type: "system",
       });
@@ -1312,7 +1311,7 @@ function GroupSettingsDialog({
 
     await supabase.from("group_messages").insert({
       group_id: groupId,
-      sender_id: null,
+      sender_id: user.id,
       content: `${targetName} さんが退会しました`,
       media_type: "system",
     });
@@ -1609,7 +1608,7 @@ function GroupSettingsDialog({
                     <span className="text-xs font-medium">
                       {m.display_name}
                     </span>
-                    <StaffBadge role={m.role} />
+                    <StaffBadge userId={m.id} />
                     {group && m.id === group.owner_id && (
                       <span className="rounded bg-primary/10 px-1 py-0.2 text-[9px] font-bold text-primary">
                         作成者
