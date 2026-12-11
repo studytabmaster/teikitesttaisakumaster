@@ -183,22 +183,27 @@ function OpenChatPage() {
       return;
     }
 
-    const [{ data: openRooms }, { data: myJoinedRooms }, { data: reqs }] = await Promise.all([
-      supabase
-        .from("groups")
-        .select("id,name,description,avatar_url,owner_id,requires_approval,is_adult,created_at,last_activity_at")
-        .eq("is_open", true)
-        .order("last_activity_at", { ascending: false })
-        .limit(300),
-      joinedIds.length > 0
-        ? supabase
-            .from("groups")
-            .select("id,name,description,avatar_url,owner_id,requires_approval,is_adult,created_at,last_activity_at")
-            .in("id", joinedIds)
-            .eq("is_open", true)
-        : Promise.resolve({ data: [] }),
-      supabase.from("group_join_requests").select("*").limit(500),
-    ]);
+// ⭕【変更後】
+    const [{ data: openRooms }, { data: myJoinedRooms }, { data: myReqs }, { data: myOwnedRooms }] =
+      await Promise.all([
+        supabase
+          .from("groups")
+          .select("id,name,description,avatar_url,owner_id,requires_approval,is_adult,created_at,last_activity_at")
+          .eq("is_open", true)
+          .order("last_activity_at", { ascending: false })
+          .limit(150),
+        joinedIds.length > 0
+          ? supabase
+              .from("groups")
+              .select("id,name,description,avatar_url,owner_id,requires_approval,is_adult,created_at,last_activity_at")
+              .in("id", joinedIds)
+              .eq("is_open", true)
+          : Promise.resolve({ data: [] }),
+        // 自分の申請だけをピンポイント取得（一瞬で完了）
+        supabase.from("group_join_requests").select("*").eq("user_id", user.id),
+        // 自分がオーナーの部屋一覧を取得
+        supabase.from("groups").select("id").eq("owner_id", user.id),
+      ]);
 
     const roomMap = new Map<string, OpenRoom>();
     for (const r of ((openRooms ?? []) as OpenRoom[])) roomMap.set(r.id, r);
@@ -208,10 +213,65 @@ function OpenChatPage() {
     setRooms(list);
     setMemberIds(joinedIds);
 
-    const all = (reqs ?? []) as JoinRequest[];
-    setMyRequests(all.filter((r) => r.user_id === user.id));
-    const mineToReview = all.filter((r) => r.user_id !== user.id && r.status === "pending");
-    setIncoming(mineToReview);
+    setMyRequests((myReqs ?? []) as JoinRequest[]);
+
+    // 自分がオーナーの部屋宛てに来ている承認待ち申請のみ取得（無関係な他人の申請500件取得を廃止）
+    const ownedIds = (myOwnedRooms ?? []).map((g) => g.id);
+    if (ownedIds.length > 0) {
+      const { data: incomingReqs } = await supabase
+        .from("group_join_requests")
+        .select("*")
+        .in("group_id", ownedIds)
+        .eq("status", "pending");
+      setIncoming((incomingReqs ?? []) as JoinRequest[]);
+    } else {
+      setIncoming([]);
+    }
+// ⭕【変更後】
+    const [{ data: openRooms }, { data: myJoinedRooms }, { data: myReqs }, { data: myOwnedRooms }] =
+      await Promise.all([
+        supabase
+          .from("groups")
+          .select("id,name,description,avatar_url,owner_id,requires_approval,is_adult,created_at,last_activity_at")
+          .eq("is_open", true)
+          .order("last_activity_at", { ascending: false })
+          .limit(150),
+        joinedIds.length > 0
+          ? supabase
+              .from("groups")
+              .select("id,name,description,avatar_url,owner_id,requires_approval,is_adult,created_at,last_activity_at")
+              .in("id", joinedIds)
+              .eq("is_open", true)
+          : Promise.resolve({ data: [] }),
+        // 自分の申請だけをピンポイント取得（一瞬で完了）
+        supabase.from("group_join_requests").select("*").eq("user_id", user.id),
+        // 自分がオーナーの部屋一覧を取得
+        supabase.from("groups").select("id").eq("owner_id", user.id),
+      ]);
+
+    const roomMap = new Map<string, OpenRoom>();
+    for (const r of ((openRooms ?? []) as OpenRoom[])) roomMap.set(r.id, r);
+    for (const r of ((myJoinedRooms ?? []) as OpenRoom[])) roomMap.set(r.id, r);
+
+    const list = Array.from(roomMap.values());
+    setRooms(list);
+    setMemberIds(joinedIds);
+
+    setMyRequests((myReqs ?? []) as JoinRequest[]);
+
+    // 自分がオーナーの部屋宛てに来ている承認待ち申請のみ取得（無関係な他人の申請500件取得を廃止）
+    const ownedIds = (myOwnedRooms ?? []).map((g) => g.id);
+    if (ownedIds.length > 0) {
+      const { data: incomingReqs } = await supabase
+        .from("group_join_requests")
+        .select("*")
+        .in("group_id", ownedIds)
+        .eq("status", "pending");
+      setIncoming((incomingReqs ?? []) as JoinRequest[]);
+    } else {
+      setIncoming([]);
+    }
+
 
     const countMap = await fetchCounts(list.map((r) => r.id));
 
