@@ -210,3 +210,15 @@
 .rine-chat[data-theme="classic"] .rine-msgs [class*="bg-black/"] { background: var(--muted) !important; }
 .rine-chat[data-theme="classic"] .rine-out { background: var(--bubble-out) !important; color: var(--bubble-out-foreground) !important; }
 .rine-chat[data-theme="classic"] .rine-in { background: var(--bubble-in) !important; color: var(--bubble-in-foreground) !important; box-shadow: 0 1px 2px oklch(0 0 0 / 0.08); }
+
+/* RINETube ホワイトモード */
+.yt-light { background: #fff !important; color: #0f0f0f !important; }
+.yt-light :is(.bg-\[\#0f0f0f\], .bg-\[\#0f0f0f\]\/95, .bg-\[\#121212\], .bg-\[\#141414\]):not(.yt-keep-dark, .yt-keep-dark *) { background-color: #fff !important; }
+.yt-light :is(.bg-\[\#181818\], .bg-\[\#1f1f1f\], .bg-\[\#212121\], .bg-\[\#222\]):not(.yt-keep-dark, .yt-keep-dark *) { background-color: #f8f8f8 !important; }
+.yt-light :is(.bg-\[\#272727\], .bg-\[\#2a2a2a\], .bg-\[\#333\]):not(.yt-keep-dark, .yt-keep-dark *) { background-color: #f2f2f2 !important; }
+.yt-light :is(.hover\:bg-\[\#272727\], .hover\:bg-\[\#383838\], .hover\:bg-\[\#333\], .hover\:bg-\[\#2a2a2a\], .hover\:bg-\[\#282828\], .hover\:bg-\[\#1f1f1f\]):not(.yt-keep-dark, .yt-keep-dark *):hover { background-color: #e5e5e5 !important; }
+.yt-light :is(.border-\[\#272727\], .border-\[\#303030\], .border-\[\#333\], .border-\[\#383838\], .border-\[\#444\]):not(.yt-keep-dark, .yt-keep-dark *) { border-color: #e5e5e5 !important; }
+.yt-light :is(.text-\[\#f1f1f1\], .text-\[\#ddd\], .text-\[\#ccc\]):not(.yt-keep-dark, .yt-keep-dark *) { color: #0f0f0f !important; }
+.yt-light :is(.text-\[\#aaa\], .text-\[\#888\], .text-\[\#777\]):not(.yt-keep-dark, .yt-keep-dark *) { color: #606060 !important; }
+.yt-light .text-white:not(.yt-keep-dark, .yt-keep-dark *, [class*="bg-red"], [class*="from-red"], [class*="bg-black"], [class*="bg-blue"], [class*="bg-\[\#1a73e8\]"], .bg-red-600 *, [class*="bg-black"] *) { color: #0f0f0f !important; }
+.yt-light .hover\:text-white:hover:not(.yt-keep-dark *) { color: #0f0f0f !important; }

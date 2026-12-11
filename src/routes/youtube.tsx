@@ -167,6 +167,18 @@ export default function RINETubePage() {
   const [shortsList, setShortsList] = useState<VideoItem[]>([]);
   const [shortsIndex, setShortsIndex] = useState(0);
   const [loadingShorts, setLoadingShorts] = useState(false);
+  const shortsContRef = useRef<string | null>(null);
+  const shortsQIdx = useRef(0);
+  const [lightMode, setLightMode] = useState(false);
+  useEffect(() => {
+    try { setLightMode(localStorage.getItem("rinetube_light") === "1"); } catch {}
+  }, []);
+  const toggleLight = () => {
+    setLightMode((v) => {
+      try { localStorage.setItem("rinetube_light", v ? "0" : "1"); } catch {}
+      return !v;
+    });
+  };
 
   // モーダル管理
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -518,19 +530,27 @@ export default function RINETubePage() {
   }, []);
 
   // ショート動画の読み込み
+  const SHORTS_QUERIES = ["#shorts 日本", "ショート 面白い", "#shorts おもしろ", "#shorts 猫", "#shorts 料理", "#shorts あるある", "#shorts ダンス 日本", "#shorts ゲーム実況"];
   const loadShortsFeed = async (append = false) => {
     if (loadingShorts) return;
     setLoadingShorts(true);
     try {
-      const q = append ? "YouTube Shorts 面白い #Shorts" : "#Shorts 日本 おすすめ";
-      const r = await ytSearch({ data: { q } });
-      if (r.items.length > 0) {
-        setShortsList((prev) => {
-          const base = append ? prev : [];
-          const seen = new Set(base.map((x) => x.id));
-          return [...base, ...r.items.filter((x) => !seen.has(x.id))];
-        });
+      let r;
+      if (append && shortsContRef.current) {
+        r = await ytSearch({ data: { continuation: shortsContRef.current, shorts: true } });
       }
+      if (!r || r.items.length === 0) {
+        if (append) shortsQIdx.current = (shortsQIdx.current + 1) % SHORTS_QUERIES.length;
+        else shortsQIdx.current = 0;
+        r = await ytSearch({ data: { q: SHORTS_QUERIES[shortsQIdx.current], shorts: true } });
+      }
+      shortsContRef.current = r.continuation;
+      const got = r.items;
+      setShortsList((prev) => {
+        const base = append ? prev : [];
+        const seen = new Set(base.map((x) => x.id));
+        return [...base, ...got.filter((x) => !seen.has(x.id))];
+      });
     } catch {}
     setLoadingShorts(false);
   };
@@ -654,7 +674,7 @@ export default function RINETubePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0f0f0f] text-[#f1f1f1] flex flex-col font-sans selection:bg-red-600 selection:text-white">
+    <div className={`${lightMode ? "yt-light " : ""}min-h-screen bg-[#0f0f0f] text-[#f1f1f1] flex flex-col font-sans selection:bg-red-600 selection:text-white`}>
       {/* 1. 公式YouTube準拠のトップナビゲーションバー */}
       <header className="sticky top-0 z-40 bg-[#0f0f0f]/95 backdrop-blur border-b border-[#272727] px-3 sm:px-4 h-14 flex items-center justify-between gap-2 sm:gap-4">
         {/* 左: ハンバーガー ＆ ロゴ */}
@@ -706,6 +726,16 @@ export default function RINETubePage() {
               {loading ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
             </Button>
           </form>
+
+          <button
+            type="button"
+            onClick={toggleLight}
+            className="size-9 rounded-full bg-[#272727] hover:bg-[#383838] flex items-center justify-center shrink-0 text-base"
+            title={lightMode ? "ダークモードにする" : "ホワイトモードにする"}
+            aria-label="表示モード切替"
+          >
+            {lightMode ? "🌙" : "☀️"}
+          </button>
 
           {/* ショート動画無限スクロールボタン */}
           <button
@@ -1076,7 +1106,7 @@ export default function RINETubePage() {
 
       {/* 4. YouTube Shorts（ショート動画）縦型フルスクリーン・無限スクロールプレイヤー */}
       {shortsMode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-2 sm:p-4">
+        <div className="yt-keep-dark fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-2 sm:p-4">
           <div className="relative flex flex-col items-center w-full max-w-sm h-full max-h-[88vh] bg-[#121212] rounded-3xl overflow-hidden shadow-2xl border border-white/10">
             {/* 上部ヘッダー */}
             <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-auto">
@@ -1098,7 +1128,7 @@ export default function RINETubePage() {
               {shortsList[shortsIndex] ? (
                 <iframe
                   key={shortsList[shortsIndex].id}
-                  src={`https://www.youtube-nocookie.com/embed/${shortsList[shortsIndex].id}?autoplay=1&playsinline=1&rel=0&loop=1`}
+                  src={`https://www.youtube-nocookie.com/embed/${shortsList[shortsIndex].id}?autoplay=1&playsinline=1&rel=0&loop=1&playlist=${shortsList[shortsIndex].id}&hl=ja&cc_lang_pref=ja`}
                   title={shortsList[shortsIndex].title}
                   className="w-full h-full border-0"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
