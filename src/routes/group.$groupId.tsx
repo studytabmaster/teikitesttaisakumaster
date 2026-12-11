@@ -160,15 +160,15 @@ function GroupChatPage() {
   const [uploading, setUploading] = useState(false);
   const [sending, setSending] = useState(false);
 
-  const { isBlocked, block } = useBlocks(user?.id);
-  const { currentCall, joinCall } = useGroupCall();
+  const { isBlocked, block } = useBlocks();
+  const { groupId: callGroupId, status: callStatus, joinCall } = useGroupCall();
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const sendTimestampsRef = useRef<number[]>([]);
 
   const isOwner = group?.owner_id === user?.id;
-  const inThisCall = currentCall?.groupId === groupId;
+  const inThisCall = callGroupId === groupId && callStatus !== "idle";
 
   const loadMembers = useCallback(async () => {
     const { data: rows } = await supabase
@@ -216,7 +216,7 @@ function GroupChatPage() {
   const loadOlder = async () => {
     if (!messages.length || loadingOlder || !hasOlder) return;
     setLoadingOlder(true);
-    const oldest = messages[0].created_at;
+    const oldest = messages[0]!.created_at;
 
     const { data } = await supabase
       .from("group_messages")
@@ -459,10 +459,9 @@ function GroupChatPage() {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
       enqueueMessage({
         kind: "group",
-        groupId,
+        targetId: groupId,
         senderId: user.id,
         content: masked,
-        replyToId: replyId,
       });
       toast.error("送信に失敗しました（オフライン送信トレイに保存しました）");
       return;
@@ -505,7 +504,6 @@ function GroupChatPage() {
       const mediaPath = await uploadMedia(
         fileToUpload,
         groupId,
-        isVideo ? "video" : "image",
       );
       if (!mediaPath) {
         toast.error("アップロードに失敗しました");
@@ -564,7 +562,7 @@ function GroupChatPage() {
     await supabase.from("group_messages").insert({
       group_id: groupId,
       sender_id: user.id,
-      content: `${user.user_metadata?.display_name || "メンバー"} さんが退出しました`,
+      content: `${user.user_metadata?.["display_name"] || "メンバー"} さんが退出しました`,
       media_type: "system_leave",
     });
 

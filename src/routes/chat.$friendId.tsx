@@ -179,9 +179,9 @@ function ChatPage() {
             if (x.id !== p.messageId) return x;
             const updated = { ...(x.reactions ?? {}) };
             if (p.emoji) {
-              updated[p.userId] = p.emoji;
+              updated[p.userId as string] = p.emoji;
             } else {
-              delete updated[p.userId];
+              delete updated[p.userId as string];
             }
             return { ...x, reactions: updated };
           }),
