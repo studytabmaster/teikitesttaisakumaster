@@ -13,7 +13,7 @@ import {
 import { useGroupCallOptional } from "@/components/GroupCallProvider";
 import type { Group, Message, GroupMessage, Profile } from "@/lib/rine";
 
-// 全画面共通の通知係
+// 全画面共通の通知係（1本のRealtime接続に統合して負荷削減）
 // - 1対1メッセージの新着
 // - グループ／オープンチャットの新着とルーム通話の開始
 // - ルームに参加できたとき（承認された／参加した）
@@ -59,7 +59,7 @@ export function Notifications() {
     return name;
   };
 
-  // 節約: 画面を離れて2分たったら通知用の接続を休止し、戻ったら即再開する（10分→2分に短縮して接続数を削減）
+  // 節約: 画面を離れて2分たったら通知用の接続を休止し、戻ったら即再開する
   const [active, setActive] = useState(true);
   const [retryKey, setRetryKey] = useState(0);
   const retryDelay = useRef(5000);
@@ -100,9 +100,10 @@ export function Notifications() {
         retryTimer = window.setTimeout(() => setRetryKey((k) => k + 1), wait);
       }
     };
+
     const myGroups = new Set<string>();
 
-    // 自分が参加しているルーム一覧を取得
+    // 自分が参加しているルーム一覧を取得（通知判定用）
     const loadGroups = async () => {
       const { data } = await supabase
         .from("group_members")
@@ -112,10 +113,12 @@ export function Notifications() {
         .limit(30);
       for (const row of data ?? []) myGroups.add(row.group_id);
     };
+    void loadGroups();
 
+    // 1つのチャンネルですべてのイベントを待ち受ける（接続数を半減）
     const channel = supabase
       .channel(`notify-${user.id}`)
-      // 1対1の新着メッセージ
+      // 1. 1対1の新着メッセージ
       .on(
         "postgres_changes",
         {
@@ -146,7 +149,7 @@ export function Notifications() {
           }
         },
       )
-      // ルームに参加できたとき
+      // 2. ルームに参加できたとき
       .on(
         "postgres_changes",
         {
@@ -164,7 +167,7 @@ export function Notifications() {
           showMessageNotification("RINE", `「${room}」に参加しました`, "rine-joined");
         },
       )
-      // 参加申請が承認・却下されたとき
+      // 3. 参加申請が承認・却下されたとき
       .on(
         "postgres_changes",
         {
@@ -185,19 +188,13 @@ export function Notifications() {
           }
         },
       )
-      .subscribe(onStatus);
-
-    // グループ・オープンチャットの新着
-    let groupChannel: ReturnType<typeof supabase.channel> | null = null;
-    void loadGroups();
-    groupChannel = supabase
-      .channel(`notify-groups-${user.id}`)
+      // 4. グループ・オープンチャットの新着メッセージ＆通話開始
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "group_messages" },
         async (payload) => {
           const m = payload.new as GroupMessage;
-          // 送信者が自分、または自分が所属していないルームの発言は完全に無視（DB負荷カット）
+          // 送信者が自分、または自分が所属していないルームの発言は完全に無視
           if (m.sender_id === user.id || !myGroups.has(m.group_id)) return;
 
           const [room, from] = await Promise.all([groupName(m.group_id), senderName(m.sender_id)]);
@@ -256,7 +253,6 @@ export function Notifications() {
       cancelled = true;
       window.clearTimeout(retryTimer);
       void supabase.removeChannel(channel);
-      if (groupChannel) void supabase.removeChannel(groupChannel);
     };
   }, [user, active, retryKey]);
 
