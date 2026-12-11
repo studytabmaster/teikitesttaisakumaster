@@ -97,7 +97,7 @@ function TalksPage() {
           .select("id,sender_id,receiver_id,content,image_url,media_type,read_at,created_at")
           .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
           .order("created_at", { ascending: false })
-          .limit(200),
+          .limit(60),
       ]);
       const lastByFriend = new Map<string, Message>();
       const unreadByFriend = new Map<string, number>();
