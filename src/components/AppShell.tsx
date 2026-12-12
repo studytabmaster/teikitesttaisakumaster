@@ -19,6 +19,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useRineTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { MainBottomAd, FixedBottomAd } from "@/components/AdManager";
 
 const TABS = [
   { to: "/", label: "トーク", icon: MessageCircle, shortcut: "Alt+1" },
@@ -158,20 +159,7 @@ export function AppShell({
       <main className="flex-1 pb-36">
         {children}
 
-{pathname !== "/youtube" && (
-  <div className="mt-8 mb-4 flex flex-col items-center gap-3">
-    <AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey="main-bottom" />
-    <AdBanner id="ff17effbd034eb2a76751472ab945fc0" />
-  </div>
-)}
 
-      </main>
-
-{pathname !== "/youtube" && (
-  <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom))] left-1/2 z-20 w-full max-w-lg -translate-x-1/2 flex justify-center border-t border-border/40 bg-background/95 backdrop-blur py-1">
-    <AdBanner id="a4204fd7c61d30fa3797c15aeff9ba54" />
-  </div>
-)}
 
 
       <nav aria-label="メインナビゲーション" className="rine-bottom-nav fixed bottom-0 left-1/2 z-40 w-full max-w-lg -translate-x-1/2 border-t border-border bg-background/95 backdrop-blur">
