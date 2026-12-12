@@ -604,7 +604,7 @@ function OpenChatPage() {
                     )}
 
                   </li>
-                  {(idx + 1) % 6 === 0 && <li className="flex justify-center bg-muted/15 px-2 py-4"><AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey={`open-feed-${room.id}`} /></li>}
+                  {(idx + 1) % 6 === 0 && <li className="flex justify-center bg-muted/15 px-2 py-4"><AdBanner id="863ae8bae277643304339f0ebd16da1d" width={300} height={250} slotKey={`open-feed-${room.id}`} /></li>}
                   </Fragment>
                 );
               })}
