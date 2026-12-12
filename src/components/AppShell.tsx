@@ -163,7 +163,7 @@ export function AppShell({
         {pathname !== "/youtube" && <MainBottomAd />}
       </main>
 
-      {pathname !== "/youtube" && <FixedBottomAd />}
+      
 
 
 
