@@ -530,7 +530,18 @@ export default function RINETubePage() {
 
 
   // ショート動画の読み込み
-  const SHORTS_QUERIES = ["#shorts 日本", "ショート 面白い", "#shorts おもしろ", "#shorts 猫", "#shorts 料理", "#shorts あるある", "#shorts ダンス 日本", "#shorts ゲーム実況"];
+  const SHORTS_QUERIES = [
+  "#shorts #おすすめ",
+  "#shorts #切り抜き",
+  "#shorts #あるある",
+  "#shorts #コメディ",
+  "#shorts #雑学",
+  "急上昇 #shorts",
+  "#shorts #日常",
+  "#shorts #ゲーム実況",
+  "#shorts バズった",
+];
+
   const loadShortsFeed = async (append = false) => {
     if (loadingShorts) return;
     setLoadingShorts(true);
