@@ -1084,7 +1084,7 @@ export default function RINETubePage() {
                       </div>
                     </div>
                   </div>
-                  {(idx + 1) % 8 === 0 && <div className="col-span-full flex justify-center py-4"><AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey={`yt-feed-${v.id}`} /></div>}
+                  {(idx + 1) % 8 === 0 && <div className="col-span-full flex justify-center py-4"><AdBanner id="863ae8bae277643304339f0ebd16da1d" width={300} height={250} slotKey={`yt-feed-${v.id}`} /></div>}
                   </Fragment>
                 );
               })}
@@ -1109,7 +1109,7 @@ export default function RINETubePage() {
               )}
             </div>
           </div>
-          <div className="flex justify-center pb-40"><AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey="yt-bottom" /></div>
+          <div className="flex justify-center pb-40"><AdBanner id="863ae8bae277643304339f0ebd16da1d" width={300} height={250} slotKey="yt-bottom" /></div>
         </main>
       </div>
 
