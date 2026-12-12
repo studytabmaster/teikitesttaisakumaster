@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, ExternalLink, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
-import { downloadMedia, getMediaUrl } from "@/lib/mediaUrl";
+import { Button } from "@/components/ui/button";
+import { downloadMedia, getMediaUrl, forgetMediaUrl } from "@/lib/mediaUrl";
 
 export function ChatMedia({ path, mediaType }: { path: string; mediaType?: string | null | undefined }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const isVideo = mediaType === "video" || /\.(mp4|webm|mov|m4v)$/i.test(path);
+  const [retry, setRetry] = useState(0);
+  const isVideo = mediaType === "video" || /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(path);
 
   useEffect(() => {
     let cancelled = false;
@@ -15,7 +17,7 @@ export function ChatMedia({ path, mediaType }: { path: string; mediaType?: strin
     setFailed(false);
 
     void (async () => {
-      const signed = await getMediaUrl(path);
+      const signed = await getMediaUrl(path).catch(() => null);
       if (cancelled) return;
       if (signed) setUrl(signed);
       else setFailed(true);
@@ -24,21 +26,23 @@ export function ChatMedia({ path, mediaType }: { path: string; mediaType?: strin
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, retry]);
 
   const save = async () => {
     setSaving(true);
-    const ok = await downloadMedia(path);
-    setSaving(false);
-    if (!ok) toast.error("ダウンロードできませんでした");
+    try {
+      const ok = await downloadMedia(path);
+      if (!ok) toast.error("ダウンロードできませんでした");
+    } catch { toast.error("ダウンロードできませんでした"); }
+    finally { setSaving(false); }
   };
 
   if (failed) {
-    return (
-      <div className="flex h-24 w-40 items-center justify-center rounded-xl bg-foreground/5 px-3 text-center text-[11px] text-muted-foreground">
-        メディアを読み込めませんでした
-      </div>
-    );
+    return <div className="flex min-h-24 w-56 max-w-full flex-col items-center justify-center gap-2 rounded-lg bg-muted p-3 text-center text-xs text-muted-foreground">
+      <p>メディアを読み込めませんでした。保存期限や接続を確認してください。</p>
+      <Button variant="outline" size="sm" onClick={() => { forgetMediaUrl(path); setRetry(n => n + 1); }}><RotateCcw className="size-3" />再読み込み</Button>
+      {url && <a href={url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-primary"><ExternalLink className="size-3" />直接開く</a>}
+    </div>;
   }
 
   if (!url) {
@@ -53,7 +57,8 @@ export function ChatMedia({ path, mediaType }: { path: string; mediaType?: strin
           controls
           playsInline
           preload="metadata"
-          className="max-h-72 w-56 rounded-xl bg-black object-cover"
+          onError={() => setFailed(true)}
+          className="max-h-72 w-56 max-w-full rounded-lg bg-foreground object-contain"
         />
       ) : (
         <a href={url} target="_blank" rel="noreferrer">
@@ -67,7 +72,7 @@ export function ChatMedia({ path, mediaType }: { path: string; mediaType?: strin
           />
         </a>
       )}
-      <button
+      <Button variant="outline" size="icon"
         type="button"
         aria-label="ダウンロード"
         disabled={saving}
@@ -75,7 +80,7 @@ export function ChatMedia({ path, mediaType }: { path: string; mediaType?: strin
         className="absolute right-2 top-2 rounded-full bg-background/80 p-2 text-foreground shadow-soft backdrop-blur transition-opacity hover:bg-background disabled:opacity-50"
       >
         <Download className="size-4" />
-      </button>
+      </Button>
     </div>
   );
 }

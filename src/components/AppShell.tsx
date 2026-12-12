@@ -159,7 +159,8 @@ export function AppShell({
         {children}
 
 {pathname !== "/youtube" && (
-  <div className="mt-8 mb-4 flex justify-center">
+  <div className="mt-8 mb-4 flex flex-col items-center gap-3">
+    <AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey="main-bottom" />
     <AdBanner id="ff17effbd034eb2a76751472ab945fc0" />
   </div>
 )}

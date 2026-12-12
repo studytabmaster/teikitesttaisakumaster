@@ -33,6 +33,9 @@ export const Route = createFileRoute("/auth")({
         property: "og:description",
         content: "メールアドレス不要。名前とパスワード、またはテレビ認証でログイン。",
       },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuthPage,

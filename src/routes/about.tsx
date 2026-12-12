@@ -14,6 +14,9 @@ export const Route = createFileRoute("/about")({
         property: "og:description",
         content: "ブラウザ完結の安心・快適なコミュニケーションサービス「RINE」の特徴と目指すもの。",
       },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AboutPage,

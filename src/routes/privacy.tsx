@@ -14,6 +14,9 @@ export const Route = createFileRoute("/privacy")({
         property: "og:description",
         content: "RINE のプライバシーポリシー。取り扱う情報の種類、利用目的、広告配信について。",
       },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: PrivacyPage,

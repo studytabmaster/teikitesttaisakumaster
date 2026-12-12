@@ -23,6 +23,9 @@ export const Route = createFileRoute("/friend/$friendId")({
       },
       { property: "og:title", content: "プロフィール｜RINE" },
       { property: "og:description", content: "プロフィールからフレンド申請やトークを開始。" },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: FriendProfilePage,

@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/useAuth";
 import { CallProvider } from "@/components/CallProvider";
 import { GroupCallProvider } from "@/components/GroupCallProvider";
+import { ScrollAd } from "@/components/ScrollAd";
 import { Notifications } from "@/components/Notifications";
 import { Toaster } from "@/components/ui/sonner";
 import { OfflineBanner } from "@/components/OfflineBanner";
@@ -263,6 +264,7 @@ function RootComponent() {
             <OfflineBanner />
 
             <Outlet />
+            <ScrollAd />
 
             {/* 広い画面のみ左右に160×600広告（YouTube・管理画面では非表示） */}
             <SideAdsGate>

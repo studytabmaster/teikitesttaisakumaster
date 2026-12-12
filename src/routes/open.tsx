@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { AdBanner } from "@/components/AdBanner";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, Compass, Link2, Plus, Search, Users, X } from "lucide-react";
 import { toast } from "sonner";
@@ -37,6 +38,9 @@ export const Route = createFileRoute("/open")({
         property: "og:description",
         content: "趣味の合う公開ルームを検索して参加。自分のルームも作れます。",
       },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: OpenChatPage,
@@ -241,7 +245,7 @@ function OpenChatPage() {
   }, [user]);
 
 
-   
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -538,10 +542,11 @@ function OpenChatPage() {
             </div>
           ) : (
             <ul className="divide-y divide-border">
-              {filtered.map((room) => {
+              {filtered.map((room, idx) => {
                 const status = requestStatus(room.id);
                 return (
-                  <li key={room.id} className="flex items-center gap-3 px-5 py-4">
+                  <Fragment key={room.id}>
+                  <li className="flex items-center gap-3 px-5 py-4">
                     <Avatar className="size-12">
                       <AvatarImage src={room.avatar_url ?? undefined} alt={room.name} />
                       <AvatarFallback className="bg-brand-gradient text-primary-foreground">
@@ -599,6 +604,8 @@ function OpenChatPage() {
                     )}
 
                   </li>
+                  {(idx + 1) % 6 === 0 && <li className="flex justify-center bg-muted/15 px-2 py-4"><AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey={`open-feed-${room.id}`} /></li>}
+                  </Fragment>
                 );
               })}
             </ul>

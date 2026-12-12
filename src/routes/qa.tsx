@@ -21,6 +21,9 @@ export const Route = createFileRoute("/qa")({
         property: "og:description",
         content: "友だち追加・通話・通知など、RINE の使い方に関する質問と答えをまとめました。",
       },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: QaPage,

@@ -50,6 +50,7 @@ interface FriendRequest {
 }
 
 export const Route = createFileRoute("/friends")({
+  head: () => ({ meta: [{ title: "友だち一覧｜RINE" }, { name: "description", content: "RINEで友だちを検索し、申請やトークを始められます。" }, { property: "og:title", content: "友だち一覧｜RINE" }, { property: "og:description", content: "友だちの検索・申請・トークをまとめて確認。" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: FriendsPage,
 });
 

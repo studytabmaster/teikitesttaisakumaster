@@ -46,6 +46,9 @@ export const Route = createFileRoute("/")({
         property: "og:description",
         content: "IDで友だち追加、リアルタイムのトークと無料の音声・ビデオ通話。",
       },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: TalksPage,

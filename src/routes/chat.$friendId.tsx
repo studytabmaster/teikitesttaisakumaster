@@ -60,6 +60,9 @@ export const Route = createFileRoute("/chat/$friendId")({
       },
       { property: "og:title", content: "トークルーム｜RINE" },
       { property: "og:description", content: "リアルタイムのトークとワンタップ通話。" },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ChatPage,

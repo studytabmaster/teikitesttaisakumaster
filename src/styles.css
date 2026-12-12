@@ -204,7 +204,7 @@
 }
 
 /* Classic theme: undo the hard-coded LINE colors in the 1:1 chat. */
-.rine-chat[data-theme="classic"] { background: var(--background) !important; }
+.rine-chat[data-theme="classic"] { background: var(--chat-bg) !important; }
 .rine-chat[data-theme="classic"] > header { background: linear-gradient(135deg, var(--primary), oklch(0.62 0.17 165)) !important; }
 .rine-chat[data-theme="classic"] .rine-msgs [class*="text-white"] { color: var(--muted-foreground) !important; }
 .rine-chat[data-theme="classic"] .rine-msgs [class*="bg-black/"] { background: var(--muted) !important; }

@@ -46,6 +46,9 @@ export const Route = createFileRoute("/profile")({
       },
       { property: "og:title", content: "マイプロフィール｜RINE" },
       { property: "og:description", content: "表示名やひとこと、アイコンを編集しよう。" },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ProfilePage,

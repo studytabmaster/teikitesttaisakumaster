@@ -1,4 +1,4 @@
-import { StaffBadge } from "@/components/StaffBadge";
+import { StaffBadge, useStaffRole } from "@/components/StaffBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uploadMedia, uploadAvatar } from "@/lib/media-upload";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -51,11 +51,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { compressImage } from "@/lib/compress";
-import { GroupCallOverlay } from "@/components/GroupCallOverlay";
+import { useGroupCall } from "@/components/GroupCallProvider";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 
-type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+type Profile = import("@/lib/rine").Profile;
 type Group = Database["public"]["Tables"]["groups"]["Row"];
 type GroupMessage = Database["public"]["Tables"]["group_messages"]["Row"];
 type GroupRead = Database["public"]["Tables"]["group_reads"]["Row"];
@@ -66,6 +66,11 @@ export const Route = createFileRoute("/group/$groupId")({
     meta: [
       { title: "グループチャット | RINE" },
       { name: "description", content: "グループチャットで複数人と会話できます" },
+
+      { property: "og:title", content: "グループチャット | RINE" },
+      { property: "og:description", content: "RINEのグループでトークを楽しめます。" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: GroupChatPage,
@@ -136,7 +141,10 @@ function GroupChatPage() {
   const { user, profile, loading } = useAuth();
   const navigate = useNavigate();
   const { isBlocked } = useBlocks();
-  const { isLineTheme } = useRineTheme();
+  const [theme] = useRineTheme();
+  const isLineTheme = theme === "line";
+  const staffRole = useStaffRole(user?.id);
+  const { joinCall } = useGroupCall();
 
   const [group, setGroup] = useState<Group | null>(null);
   const [members, setMembers] = useState<Profile[]>([]);
@@ -149,7 +157,6 @@ function GroupChatPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
-  const [activeCall, setActiveCall] = useState<{ isVideo: boolean } | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -485,17 +492,18 @@ function GroupChatPage() {
         return;
       }
 
-      await supabase.from("group_messages").insert({
+      const { data, error } = await supabase.from("group_messages").insert({
         group_id: groupId,
         sender_id: user.id,
         content: isVideo ? "動画" : "画像",
-        image_url: media.url,
-        media_type: media.type,
-      });
-
+        image_url: media,
+        media_type: isVideo ? "video" : "image",
+      }).select().single();
+      if (error) throw new Error(error.message);
+      if (data) setMessages(prev => prev.some(m => m.id === data.id) ? prev : [...prev, data]);
       void updateMyRead();
-    } catch {
-      toast.error("送信に失敗しました");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "送信に失敗しました");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -510,7 +518,7 @@ function GroupChatPage() {
 
   const startGroupCall = async (isVideo: boolean) => {
     if (!user) return;
-    setActiveCall({ isVideo });
+    await joinCall(groupId, group?.name ?? "グループ", isVideo);
     await supabase.from("group_messages").insert({
       group_id: groupId,
       sender_id: user.id,
@@ -594,9 +602,10 @@ function GroupChatPage() {
 
   return (
     <div
+      data-theme={theme}
       className={cn(
-        "mx-auto flex h-[100dvh] max-w-2xl flex-col shadow-xl",
-        isLineTheme ? "bg-[#849EB2]" : "bg-background",
+        "rine-chat mx-auto flex h-[100dvh] max-w-2xl flex-col shadow-xl",
+        isLineTheme ? "bg-chat" : "bg-chat",
       )}
     >
       {/* ヘッダー */}
@@ -744,20 +753,8 @@ function GroupChatPage() {
         </div>
       </header>
 
-      {/* 通話オーバーレイ */}
-      {activeCall && user && (
-        <GroupCallOverlay
-          groupId={groupId}
-          userId={user.id}
-          userName={profile?.display_name || user.email?.split("@")[0] || "あなた"}
-          userAvatar={profile?.avatar_url}
-          isVideo={activeCall.isVideo}
-          onClose={() => setActiveCall(null)}
-        />
-      )}
-
       {/* メッセージ一覧 */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+      <div className="rine-msgs flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {hasOlder && (
           <div className="text-center">
             <Button
@@ -919,16 +916,16 @@ function GroupChatPage() {
                         mine
                           ? isLineTheme
                             ? "rounded-br-xs bg-[#85E248] text-black"
-                            : "rounded-br-xs bg-primary text-primary-foreground"
+                            : "rine-out rounded-br-xs bubble-out"
                           : isLineTheme
                             ? "rounded-bl-xs bg-white text-black"
-                            : "rounded-bl-xs bg-card text-card-foreground border border-border/50",
+                            : "rine-in rounded-bl-xs bubble-in border border-border/50",
                       )}
                     >
                       {m.image_url ? (
                         <ChatMedia
-                          url={m.image_url}
-                          type={m.media_type === "video" ? "video" : "image"}
+                          path={m.image_url}
+                          mediaType={m.media_type}
                         />
                       ) : (
                         <p className="whitespace-pre-wrap leading-relaxed">
@@ -976,7 +973,7 @@ function GroupChatPage() {
                             送信取消
                           </DropdownMenuItem>
                         )}
-                        {profile?.role === "admin" && (
+                        {staffRole === "admin" && (
                           <DropdownMenuItem
                             onClick={() => void adminDelete(m.id)}
                             className="text-destructive focus:text-destructive"
@@ -987,9 +984,10 @@ function GroupChatPage() {
                         )}
                         {!mine && m.sender_id && (
                           <ReportDialog
-                            targetType="group_message"
-                            targetId={m.id}
-                            targetUserId={m.sender_id}
+                            targetId={m.sender_id}
+                            targetName={sender?.display_name ?? "メンバー"}
+                            context="group"
+                            groupId={groupId}
                             trigger={
                               <button
                                 type="button"
@@ -1157,7 +1155,7 @@ function GroupSettingsDialog({
     const uids = reqs.map((r) => r.user_id);
     if (uids.length) {
       const pMap = await fetchProfiles(uids);
-      setRequestUsers(pMap);
+      setRequestUsers(Object.fromEntries(pMap.map(p => [p.id, p])));
     }
     setLoadingRequests(false);
   }, [open, isOwner, groupId]);
@@ -1167,6 +1165,7 @@ function GroupSettingsDialog({
   }, [loadRequests]);
 
   const approveRequest = async (req: JoinRequest) => {
+    if (!user) return;
     await supabase.from("group_members").insert({
       group_id: groupId,
       user_id: req.user_id,
@@ -1178,7 +1177,7 @@ function GroupSettingsDialog({
 
     const applicant = requestUsers[req.user_id];
     const applicantName =
-      applicant?.display_name || applicant?.username || "新しいメンバー";
+      applicant?.display_name || "新しいメンバー";
     await supabase.from("group_messages").insert({
       group_id: groupId,
       sender_id: user.id,
@@ -1208,8 +1207,8 @@ function GroupSettingsDialog({
     try {
       const compressed = await compressImage(file);
       const res = await uploadAvatar(compressed);
-      if (res?.url) {
-        setAvatarPreview(res.url);
+      if (res) {
+        setAvatarPreview(res);
         toast.success("アイコンを準備しました（保存を押して確定）");
       }
     } catch {
@@ -1274,6 +1273,7 @@ function GroupSettingsDialog({
   };
 
   const inviteFriend = async (friendId: string) => {
+    if (!user) return;
     const { error } = await supabase.from("group_members").insert({
       group_id: groupId,
       user_id: friendId,
@@ -1283,7 +1283,7 @@ function GroupSettingsDialog({
     } else {
       const target = friends.find((f) => f.id === friendId);
       const invitedName =
-        target?.display_name || target?.username || "新しいメンバー";
+        target?.display_name || "新しいメンバー";
       await supabase.from("group_messages").insert({
         group_id: groupId,
         sender_id: user.id,
@@ -1298,10 +1298,11 @@ function GroupSettingsDialog({
   };
 
   const kickMember = async (memberId: string) => {
+    if (!user) return;
     if (!confirm("このメンバーをグループから退会させますか？")) return;
     const target = members.find((m) => m.id === memberId);
     const targetName =
-      target?.display_name || target?.username || "メンバー";
+      target?.display_name || "メンバー";
 
     await supabase
       .from("group_members")
@@ -1500,7 +1501,7 @@ function GroupSettingsDialog({
                             {applicant?.display_name ?? "ユーザー"}
                           </p>
                           <p className="text-[10px] text-muted-foreground">
-                            @{applicant?.username ?? ""}
+                            @{applicant?.display_name ?? ""}
                           </p>
                         </div>
                       </div>

@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { AdBanner } from "@/components/AdBanner";
+import { Fragment, useState, useEffect, useRef, useCallback } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Menu,
@@ -33,8 +34,13 @@ import { ytSearch } from "@/lib/youtube-search.functions";
 export const Route = createFileRoute("/youtube")({
   head: () => ({
     meta: [
-      { title: "RINETube｜テレビ認証・広告なし動画プレイヤー" },
+      { title: "RINETube｜動画・ショートフィード" },
       { name: "description", content: "WeTube準拠・テレビ認証・ショート無限スクロール対応の軽量YouTubeクライアント「RINETube」" },
+
+      { property: "og:title", content: "RINETube｜動画・ショートフィード" },
+      { property: "og:description", content: "RINEの動画とショートを楽しめるRINETube。" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: RINETubePage,
@@ -892,7 +898,7 @@ export default function RINETubePage() {
 
             <div className="text-[11px] text-[#606060] px-3 space-y-1">
               <p>RINETube v3.0</p>
-              <p>広告なし・止まらない無限再生</p>
+              <p>RINETube 動画フィード</p>
             </div>
           </aside>
         )}
@@ -1029,11 +1035,11 @@ export default function RINETubePage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
-              {videos.map((v) => {
+              {videos.map((v, idx) => {
                 const isPlaying = currentVideoId === v.id;
                 return (
+                  <Fragment key={v.id}>
                   <div
-                    key={v.id}
                     onClick={() => playVideo(v)}
                     className={`group cursor-pointer flex flex-col space-y-2 rounded-xl p-2 transition-all duration-200 ${
                       isPlaying
@@ -1078,6 +1084,8 @@ export default function RINETubePage() {
                       </div>
                     </div>
                   </div>
+                  {(idx + 1) % 8 === 0 && <div className="col-span-full flex justify-center py-4"><AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey={`yt-feed-${v.id}`} /></div>}
+                  </Fragment>
                 );
               })}
             </div>
@@ -1101,6 +1109,7 @@ export default function RINETubePage() {
               )}
             </div>
           </div>
+          <div className="flex justify-center pb-40"><AdBanner id="cdb714b2e73c8cb1160cc184103c74ad" width={300} height={250} slotKey="yt-bottom" /></div>
         </main>
       </div>
 

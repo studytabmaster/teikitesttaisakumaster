@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Load repeated display ads only near the viewport, reserve their dimensions, and isolate vendor scripts in ad.html iframes to avoid SPA document replacement.
+- Apply the shared RINE theme hook to direct and group chats; classic chat uses the chat background token instead of the white page background.

@@ -23,6 +23,11 @@ export const Route = createFileRoute("/keep")({
     meta: [
       { title: "Keepメモ｜RINE" },
       { name: "description", content: "自分専用のメモ帳。端末内保存で通信量ゼロ。" },
+
+      { property: "og:title", content: "Keepメモ｜RINE" },
+      { property: "og:description", content: "自分専用のメモ帳。端末内保存で通信量ゼロ。" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: KeepPage,

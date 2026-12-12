@@ -11,6 +11,9 @@ export const Route = createFileRoute("/terms")({
       },
       { property: "og:title", content: "利用規約｜RINE" },
       { property: "og:description", content: "RINE の利用規約。サービスの利用条件や禁止事項をまとめています。" },
+
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: TermsPage,

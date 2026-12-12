@@ -1,31 +1,26 @@
+import { useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 
-export function AdBanner({
-  id,
-  className = "",
-}: {
-  id: string;
-  className?: string;
+export function AdBanner({ id, width = 320, height = 50, slotKey = "default", className = "" }: {
+  id: string; width?: number; height?: number; slotKey?: string; className?: string;
 }) {
-  // 現在のページURLを取得（ページ切り替えを検知）
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) { setVisible(true); observer.disconnect(); }
+    }, { rootMargin: "150px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className={`flex flex-col items-center justify-center my-1 ${className}`}>
-      <span className="text-[9px] text-muted-foreground/60 mb-0.5 tracking-wider">
-        スポンサーリンク
-      </span>
-      <div className="w-[320px] h-[50px] overflow-hidden bg-muted/10 rounded border border-border/30 flex items-center justify-center">
-        <iframe
-          // ページ遷移（PV）ごとに新しいiframeとして再生成・再読み込みさせる
-          key={`${id}-${pathname}`}
-          src={`/ad.html?id=${id}&p=${encodeURIComponent(pathname)}`}
-          width={320}
-          height={50}
-          title={`ad-${id}`}
-          scrolling="no"
-          className="w-[320px] h-[50px] border-0"
-        />
+    <div ref={ref} className={`my-1 flex max-w-full flex-col items-center justify-center ${className}`}>
+      <span className="mb-0.5 text-[10px] text-muted-foreground">スポンサーリンク</span>
+      <div style={{ width, height }} className="max-w-full overflow-hidden rounded border border-border/30 bg-muted/10">
+        {visible && <iframe key={`${id}-${pathname}-${slotKey}`} src={`/ad.html?id=${id}&p=${encodeURIComponent(pathname)}&slot=${encodeURIComponent(slotKey)}`} width={width} height={height} title={`スポンサーリンク ${slotKey}`} scrolling="no" className="block border-0" />}
       </div>
     </div>
   );
