@@ -512,28 +512,22 @@ export default function RINETubePage() {
     }
   };
 
+  // スクロール検知はIntersectionObserverの1本に絞り、連打・暴走を防止
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) loadMoreRef.current();
+        if (entries[0]?.isIntersecting && !loadingMoreRef.current) {
+          loadMoreRef.current();
+        }
       },
-      { rootMargin: "800px" },
+      { rootMargin: "200px" },
     );
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
-  useEffect(() => {
-    const handleScroll = () => {
-      if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 700) {
-        loadMoreRef.current();
-      }
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   // ショート動画の読み込み
   const SHORTS_QUERIES = ["#shorts 日本", "ショート 面白い", "#shorts おもしろ", "#shorts 猫", "#shorts 料理", "#shorts あるある", "#shorts ダンス 日本", "#shorts ゲーム実況"];
