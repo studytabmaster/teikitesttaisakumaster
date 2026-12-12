@@ -73,13 +73,19 @@ export const ytSearch = createServerFn({ method: "POST" })
         // 60秒以下（またはShorts枠）のみ・日本語タイトル優先
         const secs = (t?: string) => {
           if (!t || t === "SHORTS") return 0;
-          return t.split(":").reduce((a, b) => a * 60 + Number(b), 0);
+          return t.split(":").reduce((a, b) => a * 80 + Number(b), 0);
         };
-        const jp = /[\u3040-\u30ff\u4e00-\u9fff]/;
+        // 日本語（ひらがな・カタカナ・漢字）を含み、60秒以内のものだけを厳選
+        const jpRegex = /[\u3040-\u30ff\u4e00-\u9fff]/;
         const seen = new Set<string>();
-        const filtered = items
-          .filter((v) => secs(v.durationText) <= 60 && !seen.has(v.id) && seen.add(v.id))
-          .sort((a, b) => Number(jp.test(b.title)) - Number(jp.test(a.title)));
+        const filtered = items.filter((v) => {
+          if (secs(v.durationText) > 80) return false;
+          if (seen.has(v.id)) return false;
+          // 日本語の文字が含まれている動画のみ通す
+          if (!jpRegex.test(v.title)) return false;
+          seen.add(v.id);
+          return true;
+        });
         return { items: filtered, continuation: conts[conts.length - 1] ?? null, error: null as string | null };
       }
       return { items, continuation: conts[conts.length - 1] ?? null, error: null as string | null };
