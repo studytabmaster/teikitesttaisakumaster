@@ -160,6 +160,12 @@ export function AppShell({
         {children}
 
 
+        {pathname !== "/youtube" && <MainBottomAd />}
+      </main>
+
+      {pathname !== "/youtube" && <FixedBottomAd />}
+
+
 
 
       <nav aria-label="メインナビゲーション" className="rine-bottom-nav fixed bottom-0 left-1/2 z-40 w-full max-w-lg -translate-x-1/2 border-t border-border bg-background/95 backdrop-blur">
