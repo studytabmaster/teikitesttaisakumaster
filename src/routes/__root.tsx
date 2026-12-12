@@ -1,3 +1,4 @@
+import { SideTowerAds } from "@/components/AdManager";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -266,44 +267,10 @@ function RootComponent() {
             <Outlet />
             <ScrollAd />
 
-            {/* 広い画面のみ左右に160×600広告（YouTube・管理画面では非表示） */}
             <SideAdsGate>
-            <div className="hidden min-[1440px]:block">
-
-              {/* 左広告 */}
-              <aside
-                aria-label="左側スポンサーリンク"
-                className="fixed left-4 top-14 z-50"
-              >
-                <div className="flex flex-col items-center">
-                  <span className="mb-1 text-[10px] text-muted-foreground">
-                    スポンサーリンク
-                  </span>
-
-                  <AdMaxBanner
-                    id="e5719f08d845ec8ceaacd22f674c6316"
-                  />
-                </div>
-              </aside>
-
-              {/* 右広告 */}
-              <aside
-                aria-label="右側スポンサーリンク"
-                className="fixed right-4 top-14 z-50"
-              >
-                <div className="flex flex-col items-center">
-                  <span className="mb-1 text-[10px] text-muted-foreground">
-                    スポンサーリンク
-                  </span>
-
-                  <AdMaxBanner
-                    id="c792115427a5fe7070d1206446fa2c85"
-                  />
-                </div>
-              </aside>
-
-            </div>
+              <SideTowerAds />
             </SideAdsGate>
+
           </GroupCallProvider>
         </CallProvider>
       </AuthProvider>
