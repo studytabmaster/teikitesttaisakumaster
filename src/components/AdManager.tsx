@@ -15,7 +15,7 @@ export const AD_IDS = {
   // スマホ用 320x50 (画面下部固定バー)
   SP_FIXED_BOTTOM: "a4204fd7c61d30fa3797c15aeff9ba54",
   // 共通 300x250 (レクタングル)
-  COMMON_RECTANGLE: "cdb714b2e73c8cb1160cc184103c74ad",
+  COMMON_RECTANGLE: "863ae8bae277643304339f0ebd16da1d",
 } as const;
 
 /**
