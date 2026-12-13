@@ -1062,12 +1062,24 @@ function GroupChatPage() {
                           </DropdownMenuItem>
                         )}
                         {!mine && m.sender_id && (
-                          <ReportDialog
+                                                    <ReportDialog
                             targetId={m.sender_id}
                             targetName={sender?.display_name ?? "メンバー"}
                             context="group"
                             groupId={groupId}
+                            reportedMessageId={m.id}
+                            reportedContent={m.content}
+                            contextMessages={messages
+                              .slice(Math.max(0, idx - 3), idx + 2)
+                              .map((cm) => ({
+                                id: cm.id,
+                                senderName: members.find((mb) => mb.user_id === cm.sender_id)?.display_name ?? (cm.sender_id === m.sender_id ? sender?.display_name ?? "通報相手" : "メンバー"),
+                                content: cm.content,
+                                createdAt: cm.created_at,
+                                isTarget: cm.id === m.id,
+                              }))}
                             trigger={
+
                               <button
                                 type="button"
                                 className="flex w-full items-center px-2 py-1.5 text-xs text-destructive hover:bg-destructive/10 rounded-sm"
