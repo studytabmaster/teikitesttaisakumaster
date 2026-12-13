@@ -1,49 +1,74 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-  <meta charset="utf-8">
-  <meta name="referrer" content="unsafe-url">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+import { useEffect, useRef, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
+
+export function AdBanner({
+  id,
+  width = 320,
+  height = 50,
+  slotKey = "default",
+  className = "",
+}: {
+  id: string;
+  width?: number;
+  height?: number;
+  slotKey?: string;
+  className?: string;
+}) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    // 外部サイトの親iframeに埋め込まれている時はIntersectionObserverの判定不発を防ぐため即座に表示
+    const isEmbedded = typeof window !== "undefined" && window.self !== window.top;
+    if (isEmbedded) {
+      setVisible(true);
+      return;
     }
-    body {
-      overflow: hidden;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      background: transparent;
-    }
-  </style>
-</head>
-<body>
-  <!-- banner用とswitch用の両方のクラスを付与 -->
-  <div id="ad-slot" class="admax-ads admax-switch" style="display:inline-block;"></div>
 
-  <script>
-    (function() {
-      var params = new URLSearchParams(window.location.search);
-      var id = params.get('id');
+    const element = ref.current;
+    if (!element) return;
 
-      if (!id || !/^[a-f0-9]+$/i.test(id)) {
-        return;
-      }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "250px" }
+    );
 
-      var slot = document.getElementById('ad-slot');
-      slot.setAttribute('data-admax-id', id);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
-      // 通常バナー(banner)と切替(switch)の両方を登録し、AdMax側で一致した方で描画させる
-      window.admaxads = window.admaxads || [];
-      window.admaxads.push({ admax_id: id, type: 'banner' });
-      window.admaxads.push({ admax_id: id, type: 'switch' });
-
-      var script = document.createElement('script');
-      script.src = 'https://adm.shinobi.jp/st/t.js';
-      script.async = true;
-      document.body.appendChild(script);
-    })();
-  </script>
-</body>
-</html>
+  return (
+    <div
+      ref={ref}
+      className={`my-1 flex max-w-full flex-col items-center justify-center ${className}`}
+    >
+      <span className="mb-0.5 text-[10px] text-muted-foreground">
+        スポンサーリンク
+      </span>
+      <div
+        style={{ width, height }}
+        className="max-w-full overflow-hidden rounded border border-border/30 bg-muted/10"
+      >
+        {visible && (
+          <iframe
+            key={`${id}-${pathname}-${slotKey}`}
+            src={`/ad.html?id=${id}&p=${encodeURIComponent(pathname)}&slot=${encodeURIComponent(slotKey)}`}
+            width={width}
+            height={height}
+            title={`スポンサーリンク ${slotKey}`}
+            scrolling="no"
+            className="block border-0"
+            referrerPolicy="unsafe-url"
+            allow="fullscreen; autoplay; clipboard-write; encrypted-media"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
