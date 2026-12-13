@@ -19,8 +19,8 @@
   </style>
 </head>
 <body>
-  <!-- AdMax 非同期スロット -->
-  <div id="ad-slot" class="admax-switch" style="display:inline-block;"></div>
+  <!-- banner用とswitch用の両方のクラスを付与 -->
+  <div id="ad-slot" class="admax-ads admax-switch" style="display:inline-block;"></div>
 
   <script>
     (function() {
@@ -31,18 +31,14 @@
         return;
       }
 
-      // スロット要素にIDを設定
       var slot = document.getElementById('ad-slot');
       slot.setAttribute('data-admax-id', id);
 
-      // AdMaxキューの初期化とリクエスト追加（サンプル準拠）
+      // 通常バナー(banner)と切替(switch)の両方を登録し、AdMax側で一致した方で描画させる
       window.admaxads = window.admaxads || [];
-      window.admaxads.push({
-        admax_id: id,
-        type: 'switch' // PC/SP自動切替
-      });
+      window.admaxads.push({ admax_id: id, type: 'banner' });
+      window.admaxads.push({ admax_id: id, type: 'switch' });
 
-      // 非同期SDK（t.js）の動的ロード
       var script = document.createElement('script');
       script.src = 'https://adm.shinobi.jp/st/t.js';
       script.async = true;
