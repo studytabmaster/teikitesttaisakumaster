@@ -19,7 +19,7 @@ export function AdBanner({
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    // 外部サイトの親iframeに埋め込まれている時は即座に表示
+    // 外部サイトの親iframeに埋め込まれている時はIntersectionObserverの判定不発を防ぐため即座に表示
     const isEmbedded = typeof window !== "undefined" && window.self !== window.top;
     if (isEmbedded) {
       setVisible(true);
