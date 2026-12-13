@@ -157,13 +157,52 @@ function GroupChatPage() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<GroupMessage | null>(null);
+  const [actionMessageId, setActionMessageId] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastSendAt = useRef<number>(0);
   const sendHistory = useRef<number[]>([]);
+  const pendingMessages = useRef(new Map<string, GroupMessage>());
+  const messageLongPressTimer = useRef<number | undefined>(undefined);
+  const messageLongPressOrigin = useRef<{ x: number; y: number } | null>(null);
 
   const isOwner = Boolean(user && group && group.owner_id === user.id);
+
+  const cancelMessageLongPress = useCallback(() => {
+    window.clearTimeout(messageLongPressTimer.current);
+    messageLongPressTimer.current = undefined;
+    messageLongPressOrigin.current = null;
+  }, []);
+
+  const beginMessageLongPress = (
+    event: React.PointerEvent<HTMLElement>,
+    messageId: string,
+  ) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    cancelMessageLongPress();
+    messageLongPressOrigin.current = { x: event.clientX, y: event.clientY };
+    messageLongPressTimer.current = window.setTimeout(() => {
+      messageLongPressTimer.current = undefined;
+      messageLongPressOrigin.current = null;
+      setActionMessageId(messageId);
+    }, 450);
+  };
+
+  const moveMessageLongPress = (event: React.PointerEvent<HTMLElement>) => {
+    const origin = messageLongPressOrigin.current;
+    if (!origin) return;
+    if (Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 10) {
+      cancelMessageLongPress();
+    }
+  };
+
+  const openMessageActions = (messageId: string) => {
+    cancelMessageLongPress();
+    setActionMessageId(messageId);
+  };
+
+  useEffect(() => cancelMessageLongPress, [cancelMessageLongPress]);
 
   const loadGroup = useCallback(async () => {
     const { data } = await supabase
@@ -199,7 +238,17 @@ function GroupChatPage() {
       .limit(30);
 
     const loaded = ((data ?? []) as GroupMessage[]).reverse();
-    setMessages(loaded);
+    const loadedIds = new Set(loaded.map((m) => m.id));
+    for (const id of loadedIds) pendingMessages.current.delete(id);
+    setMessages((prev) => {
+      const pending = [...pendingMessages.current.values()].filter(
+        (m) => !loadedIds.has(m.id) && prev.some((current) => current.id === m.id),
+      );
+      if (!pending.length) return loaded;
+      return [...loaded, ...pending].sort(
+        (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+      );
+    });
     if (loaded.length < 30) setHasOlder(false);
 
     const senderIds = Array.from(
@@ -349,6 +398,7 @@ function GroupChatPage() {
         (payload) => {
           const deleted = payload.old as { id?: string };
           if (deleted?.id) {
+            pendingMessages.current.delete(deleted.id);
             setMessages((prev) => prev.filter((m) => m.id !== deleted.id));
           }
         },
@@ -444,19 +494,39 @@ function GroupChatPage() {
       return;
     }
 
-    setSending(true);
     const rep = replyTo;
-   const body = trimmed;
-
-    const { error } = await supabase.from("group_messages").insert({
+    const optimistic: GroupMessage = {
+      id: crypto.randomUUID(),
       group_id: groupId,
       sender_id: user.id,
-      content: body,
+      content: trimmed,
+      image_url: null,
+      media_type: "text",
+      reply_to_id: rep?.id ?? null,
+      created_at: new Date(now).toISOString(),
+    };
+
+    // 保存の完了を待たずに入力欄と画面へ反映し、Realtime受信時は同じIDで重複を防ぐ。
+    setSending(true);
+    setText("");
+    setReplyTo(null);
+    pendingMessages.current.set(optimistic.id, optimistic);
+    setMessages((prev) => [...prev, optimistic]);
+
+    const { error } = await supabase.from("group_messages").insert({
+      id: optimistic.id,
+      group_id: groupId,
+      sender_id: user.id,
+      content: trimmed,
       reply_to_id: rep?.id ?? null,
     });
 
     setSending(false);
     if (error) {
+      pendingMessages.current.delete(optimistic.id);
+      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+      setText((current) => current || trimmed);
+      setReplyTo((current) => current ?? rep);
       toast.error(error.message);
       return;
     }
@@ -464,9 +534,6 @@ function GroupChatPage() {
     sendHistory.current.push(now);
     sendHistory.current = sendHistory.current.filter((t) => now - t < BURST_WINDOW_MS);
     lastSendAt.current = now;
-
-    setText("");
-    setReplyTo(null);
     void updateMyRead();
   };
 
@@ -572,6 +639,7 @@ function GroupChatPage() {
     if (error) {
       toast.error("送信取消に失敗しました");
     } else {
+      pendingMessages.current.delete(msg.id);
       if (msg.image_url) forgetMediaUrl(msg.image_url);
       setMessages((prev) => prev.filter((m) => m.id !== msg.id));
       toast.success("送信を取り消しました");
@@ -848,7 +916,7 @@ function GroupChatPage() {
               <div
                 id={`msg-${m.id}`}
                 className={cn(
-                  "relative flex items-end gap-1.5 transition-colors",
+                  "group relative flex items-end gap-1.5 transition-colors",
                   mine ? "flex-row-reverse" : "flex-row",
                   highlightId === m.id && "rounded-2xl bg-white/20 p-1",
                 )}
@@ -911,8 +979,16 @@ function GroupChatPage() {
                     )}
                   >
                     <div
+                      onPointerDown={(event) => beginMessageLongPress(event, m.id)}
+                      onPointerMove={moveMessageLongPress}
+                      onPointerUp={cancelMessageLongPress}
+                      onPointerCancel={cancelMessageLongPress}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        openMessageActions(m.id);
+                      }}
                       className={cn(
-                        "relative break-words rounded-2xl px-3.5 py-2 text-sm shadow-xs",
+                        "relative touch-manipulation select-none break-words rounded-2xl px-3.5 py-2 text-sm shadow-xs",
                         mine
                           ? isLineTheme
                             ? "rounded-br-xs bg-[#85E248] text-black"
@@ -949,12 +1025,15 @@ function GroupChatPage() {
                       <span>{formatTime(m.created_at)}</span>
                     </div>
 
-                    <DropdownMenu>
+                    <DropdownMenu
+                      open={actionMessageId === m.id}
+                      onOpenChange={(open) => setActionMessageId(open ? m.id : null)}
+                    >
                       <DropdownMenuTrigger asChild>
                         <button
                           type="button"
-                          className="opacity-0 group-hover:opacity-100 hover:opacity-100 p-1 text-white/60 hover:text-white"
-                          aria-label="操作"
+                          className="p-1 text-white/60 opacity-0 transition-opacity hover:text-white focus:opacity-100 group-hover:opacity-100"
+                          aria-label="メッセージ操作"
                         >
                           <Reply className="size-3" />
                         </button>
@@ -1344,6 +1423,29 @@ function GroupSettingsDialog({
             メンバーの管理やルーム情報の変更ができます
           </DialogDescription>
         </DialogHeader>
+
+        {!isOwner && (
+          <div className="space-y-3 rounded-xl border border-border/60 bg-muted/30 p-4">
+            <div className="flex items-center gap-3">
+              <Avatar className="size-14 shrink-0 ring-1 ring-border">
+                <AvatarImage src={group?.avatar_url ?? undefined} />
+                <AvatarFallback className="font-bold">
+                  {initials(group?.name ?? "G")}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">ルーム名</p>
+                <p className="break-words text-sm font-bold">{group?.name ?? "読み込み中…"}</p>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-medium">説明文</p>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                {group?.description?.trim() || "説明はまだありません"}
+              </p>
+            </div>
+          </div>
+        )}
 
         {isOwner && (
           <div className="space-y-4 rounded-xl border border-border/60 bg-muted/30 p-3">
