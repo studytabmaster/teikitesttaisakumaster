@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="referrer" content="no-referrer-when-downgrade">
+  <meta name="referrer" content="unsafe-url">
   <style>
     * {
       margin: 0;
@@ -19,19 +19,35 @@
   </style>
 </head>
 <body>
-  <script>
-    var params = new URLSearchParams(window.location.search);
-    var id = params.get('id');
+  <!-- AdMax 非同期スロット -->
+  <div id="ad-slot" class="admax-switch" style="display:inline-block;"></div>
 
-    if (id && /^[a-f0-9]+$/i.test(id)) {
-      document.write(
-        '<scr' +
-        'ipt src="https://adm.shinobi.jp/s/' +
-        id +
-        '"></scr' +
-        'ipt>'
-      );
-    }
+  <script>
+    (function() {
+      var params = new URLSearchParams(window.location.search);
+      var id = params.get('id');
+
+      if (!id || !/^[a-f0-9]+$/i.test(id)) {
+        return;
+      }
+
+      // スロット要素にIDを設定
+      var slot = document.getElementById('ad-slot');
+      slot.setAttribute('data-admax-id', id);
+
+      // AdMaxキューの初期化とリクエスト追加（サンプル準拠）
+      window.admaxads = window.admaxads || [];
+      window.admaxads.push({
+        admax_id: id,
+        type: 'switch' // PC/SP自動切替
+      });
+
+      // 非同期SDK（t.js）の動的ロード
+      var script = document.createElement('script');
+      script.src = 'https://adm.shinobi.jp/st/t.js';
+      script.async = true;
+      document.body.appendChild(script);
+    })();
   </script>
 </body>
 </html>
