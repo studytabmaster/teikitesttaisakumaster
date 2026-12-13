@@ -225,10 +225,10 @@ export const adminSetRole = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-// 利用停止・解除
+// 利用停止・解除（時間単位・カスタム日数・無期限BAN対応）
 export const adminSetBan = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { userId: string; banned: boolean; reason?: string; days?: number }) => input)
+  .inputValidator((input: { userId: string; banned: boolean; reason?: string; days?: number; hours?: number }) => input)
   .handler(async ({ data, context }) => {
     const myRole = await assertStaff(context.supabase as never, context.userId);
     if (myRole === "moderator") {
@@ -242,10 +242,14 @@ export const adminSetBan = createServerFn({ method: "POST" })
       await supabaseAdmin.from("user_bans").delete().eq("user_id", data.userId);
       return { ok: true };
     }
-    const until =
-      data.days && data.days > 0
-        ? new Date(Date.now() + data.days * 24 * 60 * 60 * 1000).toISOString()
-        : null;
+
+    let until: string | null = null;
+    if (data.hours && data.hours > 0) {
+      until = new Date(Date.now() + data.hours * 60 * 60 * 1000).toISOString();
+    } else if (data.days && data.days > 0) {
+      until = new Date(Date.now() + data.days * 24 * 60 * 60 * 1000).toISOString();
+    }
+
     await supabaseAdmin.from("user_bans").upsert({
       user_id: data.userId,
       reason: (data.reason ?? "").trim(),
@@ -254,6 +258,7 @@ export const adminSetBan = createServerFn({ method: "POST" })
     });
     return { ok: true };
   });
+
 
 // 指定ユーザーの投稿をすべて削除（荒らし一網打尽）
 export const adminDeleteUserMessages = createServerFn({ method: "POST" })
@@ -612,7 +617,7 @@ export const voteAnnouncement = createServerFn({ method: "POST" })
     return { pollCounts: [] as number[], hasVotedIndex: data.optionIndex as number | null };
   });
 
-// 【追加】ルームへの一斉通知機能（全オープンチャット または 全ルーム一括）
+// 【更新】ルームへの一斉通知機能（負荷軽減バッチ＆遅延ウェイト・エラー防止）
 export const adminBroadcastToRooms = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(
@@ -629,16 +634,19 @@ export const adminBroadcastToRooms = createServerFn({ method: "POST" })
       query = query.eq("is_open", true);
     }
     const { data: groups, error } = await query;
-    if (error) throw new Error("ルーム一覧を取得できませんでした");
+    if (error) throw new Error("ルーム一覧を取得できませんでした: " + error.message);
     const targetGroups = groups ?? [];
-    if (targetGroups.length === 0) return { count: 0 };
+    if (targetGroups.length === 0) return { count: 0, successCount: 0, failedCount: 0 };
 
     const asSystem = !!data.asSystem;
     const content = asSystem ? `📢 運営公式通知: ${text}` : `📢【運営アナウンス】\n${text}`;
     const media_type = asSystem ? "system" : "text";
 
-    // 100件ずつ一括挿入（DB負荷軽減とタイムアウト防止）
-    const chunkSize = 100;
+    // 負荷軽減: 25件ずつ小分け挿入し、50ms待機を挟んでコネクション負荷を防止
+    const chunkSize = 25;
+    let successCount = 0;
+    let failedCount = 0;
+
     for (let i = 0; i < targetGroups.length; i += chunkSize) {
       const chunk = targetGroups.slice(i, i + chunkSize);
       const rows = chunk.map((g) => ({
@@ -647,11 +655,27 @@ export const adminBroadcastToRooms = createServerFn({ method: "POST" })
         content,
         media_type,
       }));
-      await supabaseAdmin.from("group_messages").insert(rows);
+
+      const { error: insertError } = await supabaseAdmin.from("group_messages").insert(rows);
+      if (insertError) {
+        console.error("Broadcast batch insert error:", insertError);
+        failedCount += chunk.length;
+      } else {
+        successCount += chunk.length;
+      }
+
+      if (i + chunkSize < targetGroups.length) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
     }
 
-    return { count: targetGroups.length };
+    if (successCount === 0 && failedCount > 0) {
+      throw new Error("一斉送信がDB側で拒否されました。SQLトリガー設定を確認してください。");
+    }
+
+    return { count: successCount, successCount, failedCount };
   });
+
 
 // 既存コードとの互換性用
 export const adminBroadcastToOpenGroups = createServerFn({ method: "POST" })
