@@ -4,45 +4,48 @@
   <meta charset="utf-8">
   <meta name="referrer" content="unsafe-url">
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       overflow: hidden;
       display: flex;
       justify-content: center;
-      align-items: flex-start;
+      align-items: center;
       background: transparent;
+      width: 100%;
+      height: 100%;
     }
   </style>
 </head>
 <body>
-  <!-- banner用とswitch用の両方のクラスを付与 -->
-  <div id="ad-slot" class="admax-ads admax-switch" style="display:inline-block;"></div>
+  <!-- 広告スロット -->
+  <div id="ad-slot" class="admax-switch" style="display:inline-block;"></div>
 
   <script>
     (function() {
-      var params = new URLSearchParams(window.location.search);
-      var id = params.get('id');
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var id = params.get('id');
+        if (!id || !/^[a-f0-9]+$/i.test(id)) return;
 
-      if (!id || !/^[a-f0-9]+$/i.test(id)) {
-        return;
+        var slot = document.getElementById('ad-slot');
+        slot.setAttribute('data-admax-id', id);
+
+        // キューの初期化（switchモードで登録）
+        window.admaxads = window.admaxads || [];
+        window.admaxads.push({ admax_id: id, type: 'switch' });
+
+        // SDKを動的ロード（二重読み込み防止）
+        if (!document.getElementById('admax-sdk')) {
+          var script = document.createElement('script');
+          script.id = 'admax-sdk';
+          script.src = 'https://adm.shinobi.jp/st/t.js';
+          script.async = true;
+          document.body.appendChild(script);
+        }
+      } catch (e) {
+        // iframeネスト時のセキュリティ例外を握りつぶして停止を防ぐ
+        console.warn('[AdMax iframe] Initialized with fallback', e);
       }
-
-      var slot = document.getElementById('ad-slot');
-      slot.setAttribute('data-admax-id', id);
-
-      // 通常バナー(banner)と切替(switch)の両方を登録し、AdMax側で一致した方で描画させる
-      window.admaxads = window.admaxads || [];
-      window.admaxads.push({ admax_id: id, type: 'banner' });
-      window.admaxads.push({ admax_id: id, type: 'switch' });
-
-      var script = document.createElement('script');
-      script.src = 'https://adm.shinobi.jp/st/t.js';
-      script.async = true;
-      document.body.appendChild(script);
     })();
   </script>
 </body>
