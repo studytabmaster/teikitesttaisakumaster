@@ -19,7 +19,7 @@ export function AdBanner({
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    // 外部サイトのiframeに埋め込まれている時はスクロール誤検知を防ぐため即座に表示
+    // 外部サイトの親iframeに埋め込まれている時はIntersectionObserverの判定不発を防ぐため即座に表示
     const isEmbedded = typeof window !== "undefined" && window.self !== window.top;
     if (isEmbedded) {
       setVisible(true);
@@ -64,7 +64,7 @@ export function AdBanner({
             title={`スポンサーリンク ${slotKey}`}
             scrolling="no"
             className="block border-0"
-            referrerPolicy="no-referrer-when-downgrade"
+            referrerPolicy="unsafe-url"
             allow="fullscreen; autoplay; clipboard-write; encrypted-media"
           />
         )}
