@@ -1,6 +1,7 @@
 import { AdBanner } from "@/components/AdBanner";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { PinnedOpenChat } from "@/components/PinnedOpenChat";
 import { Check, Compass, Link2, Plus, Search, Users, X } from "lucide-react";
 import { RoomUnreadBadge } from "@/components/OpenChatExtras";
 import { toast } from "sonner";
@@ -509,7 +510,12 @@ function OpenChatPage() {
               className="rounded-full pl-9"
             />
           </div>
+
+          {/* 公式おすすめ・固定オープンチャット */}
+          <PinnedOpenChat myJoinedIds={memberIds} />
+
           <div className="mx-4 mb-2 flex flex-wrap gap-2">
+
             {(
               [
                 ["active", "🔥 活発順"],
