@@ -141,6 +141,13 @@
       "when": 1796896236924,
       "tag": "0019_find_user_by_email_fn",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797407873498,
+      "tag": "0020_open_chat_engagement_and_moderation",
+      "breakpoints": true
     }
   ]
 }

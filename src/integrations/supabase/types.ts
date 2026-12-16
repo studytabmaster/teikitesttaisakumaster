@@ -194,11 +194,39 @@ export type Database = {
           },
         ]
       }
+      group_join_secrets: {
+        Row: {
+          group_id: string
+          passphrase_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          passphrase_hash: string
+          updated_at?: string
+        }
+        Update: {
+          group_id?: string
+          passphrase_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_join_secrets_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: true
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_members: {
         Row: {
           created_at: string
           group_id: string
           id: string
+          room_role: string
           user_id: string
         }
         ComputedFields: never
@@ -206,12 +234,14 @@ export type Database = {
           created_at?: string
           group_id: string
           id?: string
+          room_role?: string
           user_id: string
         }
         Update: {
           created_at?: string
           group_id?: string
           id?: string
+          room_role?: string
           user_id?: string
         }
         Relationships: [
@@ -224,6 +254,59 @@ export type Database = {
           },
         ]
       }
+      group_message_reactions: {
+        Row: {
+          created_at: string
+          emoji: string
+          group_id: string
+          id: string
+          message_id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          emoji?: string
+          group_id: string
+          id?: string
+          message_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          emoji?: string
+          group_id?: string
+          id?: string
+          message_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_message_reactions_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_message_reactions_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "group_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_message_reactions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       group_messages: {
         Row: {
           content: string
@@ -232,6 +315,8 @@ export type Database = {
           id: string
           image_url: string | null
           media_type: string
+          poll_anonymous: boolean
+          poll_options: Json | null
           reply_to_id: string | null
           sender_id: string
         }
@@ -243,6 +328,8 @@ export type Database = {
           id?: string
           image_url?: string | null
           media_type?: string
+          poll_anonymous?: boolean
+          poll_options?: Json | null
           reply_to_id?: string | null
           sender_id: string
         }
@@ -253,6 +340,8 @@ export type Database = {
           id?: string
           image_url?: string | null
           media_type?: string
+          poll_anonymous?: boolean
+          poll_options?: Json | null
           reply_to_id?: string | null
           sender_id?: string
         }
@@ -269,6 +358,56 @@ export type Database = {
             columns: ["reply_to_id"]
             isOneToOne: false
             referencedRelation: "group_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      group_poll_votes: {
+        Row: {
+          created_at: string
+          group_id: string
+          id: string
+          message_id: string
+          option_index: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_id: string
+          id?: string
+          message_id: string
+          option_index: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: string
+          id?: string
+          message_id?: string
+          option_index?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_poll_votes_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_poll_votes_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "group_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "group_poll_votes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -314,13 +453,16 @@ export type Database = {
           avatar_url: string | null
           created_at: string
           description: string
+          has_join_passphrase: boolean
           id: string
           is_adult: boolean
           is_open: boolean
           last_activity_at: string
           name: string
           owner_id: string
+          pinned_message_id: string | null
           requires_approval: boolean
+          slow_mode_seconds: number
           updated_at: string
         }
         ComputedFields: never
@@ -328,29 +470,43 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           description?: string
+          has_join_passphrase?: boolean
           id?: string
           is_adult?: boolean
           is_open?: boolean
           last_activity_at?: string
           name?: string
           owner_id: string
+          pinned_message_id?: string | null
           requires_approval?: boolean
+          slow_mode_seconds?: number
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
           created_at?: string
           description?: string
+          has_join_passphrase?: boolean
           id?: string
           is_adult?: boolean
           is_open?: boolean
           last_activity_at?: string
           name?: string
           owner_id?: string
+          pinned_message_id?: string | null
           requires_approval?: boolean
+          slow_mode_seconds?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "groups_pinned_message_id_fkey"
+            columns: ["pinned_message_id"]
+            isOneToOne: false
+            referencedRelation: "group_messages"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       invitations: {
         Row: {
@@ -753,12 +909,48 @@ export type Database = {
       cancel_friend_request: { Args: { _request_id: string }; Returns: boolean }
       cleanup_old_data: { Args: Record<PropertyKey, never>; Returns: undefined }
       confirm_adult: { Args: { _birth_date: string }; Returns: boolean }
+      create_group_poll: {
+        Args: {
+          _anonymous: boolean
+          _group_id: string
+          _options: string[]
+          _question: string
+        }
+        Returns: {
+          content: string
+          created_at: string
+          group_id: string
+          id: string
+          image_url: string | null
+          media_type: string
+          poll_anonymous: boolean
+          poll_options: Json | null
+          reply_to_id: string | null
+          sender_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "group_messages"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       find_user_id_by_email: { Args: { _email: string }; Returns: string }
       generate_friend_code: {
         Args: Record<PropertyKey, never>
         Returns: string
       }
       get_client_ip: { Args: Record<PropertyKey, never>; Returns: string }
+      get_group_poll_results: {
+        Args: { _message_ids: string[] }
+        Returns: {
+          message_id: string
+          my_option: number
+          option_index: number
+          vote_count: number
+          voter_names: string[]
+        }[]
+      }
       get_invite_leaderboard: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -786,6 +978,10 @@ export type Database = {
       is_adult_user: { Args: { _user_id: string }; Returns: boolean }
       is_banned: { Args: { _user_id: string }; Returns: boolean }
       is_blocked_pair: { Args: { _a: string; _b: string }; Returns: boolean }
+      is_group_manager: {
+        Args: { _group_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_group_member: {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
@@ -795,7 +991,12 @@ export type Database = {
         Returns: boolean
       }
       is_ip_banned: { Args: { _ip: string }; Returns: boolean }
-      join_open_group: { Args: { _group_id: string }; Returns: undefined }
+      join_open_group:
+        | { Args: { _group_id: string }; Returns: undefined }
+        | {
+            Args: { _group_id: string; _passphrase: string }
+            Returns: undefined
+          }
       open_group_member_count: { Args: { _group_id: string }; Returns: number }
       open_group_member_counts: {
         Args: { _group_ids: string[] }
@@ -806,6 +1007,10 @@ export type Database = {
       }
       record_invitation: { Args: { _invite_code: string }; Returns: boolean }
       reject_friend_request: { Args: { _request_id: string }; Returns: boolean }
+      remove_group_member: {
+        Args: { _group_id: string; _target_user_id: string }
+        Returns: undefined
+      }
       send_friend_request_by_code: {
         Args: { _code: string }
         Returns: {
@@ -852,8 +1057,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_group_announcement: {
+        Args: { _group_id: string; _message_id: string }
+        Returns: string
+      }
+      set_group_join_passphrase: {
+        Args: { _group_id: string; _passphrase: string }
+        Returns: boolean
+      }
+      set_group_slow_mode: {
+        Args: { _group_id: string; _seconds: number }
+        Returns: number
+      }
+      set_group_subleader: {
+        Args: {
+          _group_id: string
+          _make_subleader: boolean
+          _target_user_id: string
+        }
+        Returns: string
+      }
       touch_last_seen: { Args: Record<PropertyKey, never>; Returns: undefined }
       unmute_user: { Args: { _uid: string }; Returns: undefined }
+      vote_group_poll: {
+        Args: { _message_id: string; _option_index: number }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "moderator" | "user"
