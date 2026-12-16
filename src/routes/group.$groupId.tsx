@@ -155,6 +155,7 @@ function GroupChatPage() {
   const [group, setGroup] = useState<Group | null>(null);
   const [members, setMembers] = useState<Profile[]>([]);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
+  useOpenChatSync(groupId, messages, setMessages);
   const [reads, setReads] = useState<GroupRead[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -828,6 +829,18 @@ function GroupChatPage() {
           </DropdownMenu>
         </div>
       </header>
+          </DropdownMenu>
+        </div>
+      </header>
+
+      {/* 固定アナウンス */}
+      <OpenChatAnnouncementBar
+        groupId={groupId}
+        pinnedMessageId={group?.pinned_message_id}
+        canManage={isOwner || staffRole.isStaff}
+      />
+
+      {/* メッセージ一覧 */}
 
       {/* メッセージ一覧 */}
       <div className="rine-msgs flex-1 overflow-y-auto px-4 py-3 space-y-3">
@@ -1006,7 +1019,9 @@ function GroupChatPage() {
                             : "rine-in rounded-bl-xs bubble-in border border-border/50",
                       )}
                     >
-                      {m.image_url ? (
+                       {m.poll_options ? (
+                        <OpenChatMessagePoll message={m} />
+                      ) : m.image_url ? (
                         <ChatMedia
                           path={m.image_url}
                           mediaType={m.media_type}
@@ -1016,6 +1031,7 @@ function GroupChatPage() {
                           {m.content}
                         </p>
                       )}
+
                     </div>
 
                     <div
@@ -1163,8 +1179,14 @@ function GroupChatPage() {
           <ImagePlus className="size-5" />
         </Button>
 
+        <OpenChatPollButton
+          groupId={groupId}
+          onPollCreated={(newMsg) => setMessages((prev) => [...prev, newMsg])}
+        />
+
         <Input
           value={text}
+
           onChange={(e) => setText(e.target.value)}
           placeholder="メッセージを入力…"
           maxLength={2000}
