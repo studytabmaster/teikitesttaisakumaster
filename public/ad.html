@@ -43,6 +43,18 @@
       script.src = 'https://adm.shinobi.jp/st/t.js';
       script.async = true;
       document.body.appendChild(script);
+
+      // === 60秒ごとの自動リフレッシュ（ユーザーが見ている間だけ静かに更新） ===
+      setInterval(function() {
+        // 別タブを開いていて見ていない時はリロードしない
+        if (document.hidden) return;
+        try {
+          if (window.parent && window.parent.document && window.parent.document.hidden) return;
+        } catch (e) {}
+
+        // 親画面をガタつかせず、この広告枠の中身だけ最新の広告にリロード
+        window.location.reload();
+      }, 60000);
     })();
   </script>
 </body>
