@@ -503,6 +503,8 @@ function GroupChatPage() {
       image_url: null,
       media_type: "text",
       reply_to_id: rep?.id ?? null,
+      poll_options: null,
+      poll_anonymous: false,
       created_at: new Date(now).toISOString(),
     };
 
@@ -1073,7 +1075,7 @@ function GroupChatPage() {
                               .slice(Math.max(0, idx - 3), idx + 2)
                               .map((cm) => ({
                                 id: cm.id,
-                                senderName: members.find((mb) => mb.user_id === cm.sender_id)?.display_name ?? (cm.sender_id === m.sender_id ? sender?.display_name ?? "通報相手" : "メンバー"),
+                                senderName: members.find((mb) => mb.id === cm.sender_id)?.display_name ?? (cm.sender_id === m.sender_id ? sender?.display_name ?? "通報相手" : "メンバー"),
                                 content: cm.content,
                                 createdAt: cm.created_at,
                                 isTarget: cm.id === m.id,
