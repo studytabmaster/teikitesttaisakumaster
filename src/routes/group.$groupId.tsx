@@ -829,9 +829,7 @@ function GroupChatPage() {
           </DropdownMenu>
         </div>
       </header>
-          </DropdownMenu>
-        </div>
-      </header>
+         
 
       {/* 固定アナウンス */}
       <OpenChatAnnouncementBar
