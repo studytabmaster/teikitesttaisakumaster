@@ -555,9 +555,10 @@ function OpenChatPage() {
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">
+                      <p className="flex items-center gap-1.5 truncate font-semibold">
                         {room.is_adult && <span className="mr-1 text-destructive">🔞</span>}
-                        {room.name}
+                        <span className="truncate">{room.name}</span>
+                        <RoomUnreadBadge groupId={room.id} updatedAt={room.last_activity_at} />
                       </p>
                       <p className="truncate text-sm text-muted-foreground">
                         {room.description || "説明はまだありません"}
@@ -639,9 +640,13 @@ function OpenChatPage() {
                         {initials(room.name)}
                       </AvatarFallback>
                     </Avatar>
-                                       <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{room.name}</p>
+                                                           <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 truncate font-semibold">
+                        <span className="truncate">{room.name}</span>
+                        <RoomUnreadBadge groupId={room.id} updatedAt={room.last_activity_at} />
+                      </p>
                       <p className="truncate text-sm text-muted-foreground">
+
                         {room.description || "トークを始めましょう"}
                       </p>
                       <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
