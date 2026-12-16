@@ -20,6 +20,12 @@ import {
   Video,
   X,
 } from "lucide-react";
+import {
+  OpenChatAnnouncementBar,
+  OpenChatPollButton,
+  OpenChatMessagePoll,
+  useOpenChatSync,
+} from "@/components/OpenChatExtras";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchProfile, fetchProfiles } from "@/lib/profileCache";
