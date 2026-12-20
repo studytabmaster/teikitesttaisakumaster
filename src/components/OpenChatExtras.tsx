@@ -6,6 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { GroupAnnouncement } from "@/components/GroupAnnouncement";
 import { GroupPoll } from "@/components/GroupPoll";
 import { GroupPollComposer } from "@/components/GroupPollComposer";
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   isRoomUnread,
   readLocalGroupReads,
@@ -15,6 +18,64 @@ import {
   type GroupMessage,
   type PollResult,
 } from "@/lib/openChat";
+
+// ─── グループ・オプチャ自動修復パッチ（サーバー側で特権修復） ───
+export const autoRepairGroupMembership = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data) =>
+    z.object({
+      groupId: z.string().uuid(),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { groupId } = data;
+    const userId = context.userId;
+
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+      // 1. ルーム情報の取得
+      const { data: grp } = await supabaseAdmin
+        .from("groups")
+        .select("id, owner_id, is_open, requires_approval, password_hash")
+        .eq("id", groupId)
+        .maybeSingle();
+
+      if (!grp) return { success: false, reason: "group_not_found" };
+
+      // 2. 現在のユーザーがすでにメンバーか確認
+      const { data: existingMember } = await supabaseAdmin
+        .from("group_members")
+        .select("user_id")
+        .eq("group_id", groupId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      const isOwner = grp.owner_id === userId;
+      const isOpenFree = grp.is_open && !grp.requires_approval && !grp.password_hash;
+
+      // オーナーまたは承認不要のオプチャで、メンバー行が抜けている場合は即時修復
+      if (!existingMember && (isOwner || isOpenFree)) {
+        await supabaseAdmin.from("group_members").upsert(
+          { group_id: groupId, user_id: userId },
+          { onConflict: "group_id,user_id", ignoreDuplicates: true }
+        );
+      }
+
+      // 3. 【一括修復】このグループのオーナーがメンバーに抜けていれば自動補完
+      if (grp.owner_id) {
+        await supabaseAdmin.from("group_members").upsert(
+          { group_id: grp.id, user_id: grp.owner_id },
+          { onConflict: "group_id,user_id", ignoreDuplicates: true }
+        );
+      }
+
+      return { success: true };
+    } catch (e) {
+      console.error("Auto repair error:", e);
+      return { success: false };
+    }
+  });
 
 // 1. 未読バッジ（open.tsx のルーム一覧用）
 export function RoomUnreadBadge({
@@ -49,19 +110,24 @@ export function RoomUnreadBadge({
   );
 }
 
-// 2. キャッシュ同期フック（group.$groupId.tsx 用）
+// 2. キャッシュ同期 ＆ 自動参加・修復フック（group.$groupId.tsx 用）
 export function useOpenChatSync(
   groupId: string,
   messages: GroupMessage[],
   setMessages: React.Dispatch<React.SetStateAction<GroupMessage[]>>,
 ) {
-  // マウント時に未読解除 ＆ キャッシュ復元
+  // マウント時に未読解除 ＆ キャッシュ復元 ＆ メンバーシップ自動修復
   useEffect(() => {
+    if (!groupId) return;
+
     markGroupReadLocally(groupId);
     const cached = readGroupMessageCache(groupId);
     if (cached.length > 0) {
       setMessages((prev) => (prev.length === 0 ? cached : prev));
     }
+
+    // 入室時に自動修復パッチを実行（オーナー欠落・未参加をサーバー側で即時解決）
+    void autoRepairGroupMembership({ data: { groupId } });
   }, [groupId, setMessages]);
 
   // メッセージ更新時にキャッシュ保存
